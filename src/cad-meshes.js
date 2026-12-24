@@ -174,6 +174,8 @@ function surface(id, piece) {
         "s8f56-circuit-cover",
         "a710-train-bridge",
         "a710-circuit-supporter",
+        "a710-dual-time-plate",
+        "a710-center-cock",
       ].includes(id)
     )
       return { color: 0xc9c7bb, finish: 13 };

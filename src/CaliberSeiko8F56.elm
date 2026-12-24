@@ -429,23 +429,39 @@ gmtClutchPart : Part
 gmtClutchPart =
     let
         wheel =
-            Fuse
-                [ Cut
-                    (spokedWheelSolid 36 2.75 2.15 1.35 4 -0.14 0.14)
-                    [ Cylinder { x = 0, y = 0, zMin = -0.18, radius = 1.05, height = 0.24, bore = 0 } ]
-                , Paint 0x00D8BD74
-                    (Cylinder { x = 0, y = 0, zMin = -0.22, radius = 1.45, height = 0.06, bore = 1.05 })
-                ]
+            Cut
+                (spokedWheelSolid 36 2.75 2.15 1.35 4 -0.14 0.14)
+                [ Cylinder { x = 0, y = 0, zMin = -0.18, radius = 1.05, height = 0.24, bore = 0 } ]
     in
     { id = "s8f56-24h-clutch"
-    , reference = "0273 113 / 0491 016"
-    , name = "24-hour clutch wheel & dial washer"
+    , reference = "0273 113"
+    , name = "24-hour clutch wheel"
     , catalogueStep = 15
     , material = Brass
     , solid = wheel
     , datums = [ Axis "s8f56-24h-axis" ( 0, 0, -0.14 ) ( 0, 0, 1 ) ]
-    , dimensions = [ ( "Role", Documented 24.0 (ServiceManual 4 "Drives central 24-hour GMT hand with 0491 016 dial washer") ) ]
+    , dimensions = [ ( "Role", Documented 24.0 (ServiceManual 4 "Drives central 24-hour GMT hand") ) ]
     , color = 0x00E0BA58
+    , pivotX = 0
+    , pivotY = 0
+    }
+
+
+dialWasherPart : Part
+dialWasherPart =
+    let
+        washer =
+            Cylinder { x = 0, y = 0, zMin = -0.22, radius = 1.48, height = 0.05, bore = 1.05 }
+    in
+    { id = "s8f56-dial-washer"
+    , reference = "0491 016"
+    , name = "Dial washer"
+    , catalogueStep = 16
+    , material = Brass
+    , solid = washer
+    , datums = [ Axis "s8f56-washer-axis" ( 0, 0, -0.22 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Tension", Documented 1.0 (ServiceManual 4 "Curved brass dial washer holding 0273 113 axial play") ) ]
+    , color = 0x00D8BD74
     , pivotX = 0
     , pivotY = 0
     }
@@ -499,8 +515,8 @@ hourWheelPart =
     }
 
 
-gmtInterPart : Part
-gmtInterPart =
+inter24hWheelPart : Part
+inter24hWheelPart =
     let
         inter24 =
             Transform
@@ -514,7 +530,24 @@ gmtInterPart =
                         , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.1, radius = 0.42, height = 0.22, bore = 0.18 })
                         ]
                 }
+    in
+    { id = "s8f56-inter-24h"
+    , reference = "0817 117"
+    , name = "Intermediate 24-hour wheel"
+    , catalogueStep = 19
+    , material = Brass
+    , solid = inter24
+    , datums = [ Axis "s8f56-inter-24h-axis" ( 2.6, -3.0, 0.14 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Function", Documented 1.0 (ServiceManual 4 "Couples 1019 114 24-hour wheel to 0273 113 24-hour clutch") ) ]
+    , color = 0x00D8B85C
+    , pivotX = 2.6
+    , pivotY = -3.0
+    }
 
+
+hourCorrector3Part : Part
+hourCorrector3Part =
+    let
         corr3 =
             Transform
                 { x = 3.2
@@ -528,17 +561,17 @@ gmtInterPart =
                         ]
                 }
     in
-    { id = "s8f56-gmt-inter"
-    , reference = "0817 117 / 0168 014"
-    , name = "Intermediate 24-hour & 3rd hour corrector wheels"
-    , catalogueStep = 19
+    { id = "s8f56-corr-3"
+    , reference = "0168 014"
+    , name = "3rd hour corrector wheel"
+    , catalogueStep = 20
     , material = Brass
-    , solid = Fuse [ inter24, corr3 ]
-    , datums = [ Plane "s8f56-gmt-inter-plane" 0.14 ]
-    , dimensions = [ ( "Function", Documented 1.0 (ServiceManual 4 "Couples 24-hour train and Click-1 jumping-hour corrector") ) ]
-    , color = 0x00D8B85C
-    , pivotX = 2.6
-    , pivotY = -3.0
+    , solid = corr3
+    , datums = [ Axis "s8f56-corr3-axis" ( 3.2, 1.8, 0.14 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Function", Documented 1.0 (ServiceManual 4 "Final stage of Click-1 independent jumping-hour corrector") ) ]
+    , color = 0x00E4C368
+    , pivotX = 3.2
+    , pivotY = 1.8
     }
 
 
@@ -623,22 +656,9 @@ calendarPlatePart =
     }
 
 
-hourCorrectorsPart : Part
-hourCorrectorsPart =
+hourCorrector2Part : Part
+hourCorrector2Part =
     let
-        corr1 =
-            Transform
-                { x = 5.4
-                , y = 1.2
-                , z = 0
-                , rz = 0
-                , solid =
-                    Fuse
-                        [ gearSolid 18 1.5 0.54 0.16
-                        , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.42, height = 0.2, bore = 0.18 })
-                        ]
-                }
-
         corr2 =
             Transform
                 { x = 2.8
@@ -651,7 +671,24 @@ hourCorrectorsPart =
                         , Paint 0x009AA4B2 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.72, height = 0.18, bore = 0.35 })
                         ]
                 }
+    in
+    { id = "s8f56-corr-2"
+    , reference = "0168 013 / 4247 018"
+    , name = "2nd hour corrector wheel & guide bush"
+    , catalogueStep = 24
+    , material = Brass
+    , solid = corr2
+    , datums = [ Axis "s8f56-corr2-axis" ( 2.8, 2.6, 0.54 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "GMT Jumping Hour", Documented 1.0 (ServiceManual 4 "0168 013 2nd corrector wheel with 4247 018 guide bush") ) ]
+    , color = 0x00DEB958
+    , pivotX = 2.8
+    , pivotY = 2.6
+    }
 
+
+interDateDrivingPart : Part
+interDateDrivingPart =
+    let
         interDate =
             Transform
                 { x = -3.8
@@ -665,17 +702,47 @@ hourCorrectorsPart =
                         ]
                 }
     in
-    { id = "s8f56-hour-correctors"
-    , reference = "0168 011 / 0168 013 / 4247 018 / 0817 118"
-    , name = "Hour corrector train (1st & 2nd) & intermediate date wheel"
-    , catalogueStep = 24
+    { id = "s8f56-inter-date"
+    , reference = "0817 118"
+    , name = "Intermediate date driving wheel"
+    , catalogueStep = 25
     , material = Brass
-    , solid = Fuse [ corr1, corr2, interDate ]
-    , datums = [ Plane "s8f56-corrector-plane" 0.54 ]
-    , dimensions = [ ( "GMT Jumping Hour", Documented 1.0 (ServiceManual 4 "Independent local-hour jump via 0168 011/013/014 + 4247 018 bush") ) ]
-    , color = 0x00DEB958
-    , pivotX = 2.8
-    , pivotY = 2.6
+    , solid = interDate
+    , datums = [ Axis "s8f56-inter-date-axis" ( -3.8, -0.2, 0.54 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Perpetual drive", Documented 1.0 (ServiceManual 4 "Meshes 4062 117 ultrasonic rotor pinion to 0802 116 date driving wheel") ) ]
+    , color = 0x00E0BA58
+    , pivotX = -3.8
+    , pivotY = -0.2
+    }
+
+
+hourCorrector1Part : Part
+hourCorrector1Part =
+    let
+        corr1 =
+            Transform
+                { x = 5.4
+                , y = 1.2
+                , z = 0
+                , rz = 0
+                , solid =
+                    Fuse
+                        [ gearSolid 18 1.5 0.54 0.16
+                        , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.42, height = 0.2, bore = 0.18 })
+                        ]
+                }
+    in
+    { id = "s8f56-corr-1"
+    , reference = "0168 011"
+    , name = "1st hour corrector wheel"
+    , catalogueStep = 45
+    , material = Brass
+    , solid = corr1
+    , datums = [ Axis "s8f56-corr1-axis" ( 5.4, 1.2, 0.54 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "GMT Jumping Hour", Documented 1.0 (ServiceManual 4 "1st local-hour corrector wheel driven by setting stem Click 1") ) ]
+    , color = 0x00D8B454
+    , pivotX = 5.4
+    , pivotY = 1.2
     }
 
 
@@ -723,14 +790,11 @@ ultrasonicRotorPart =
     }
 
 
-gmtAndDateDrvPart : Part
-gmtAndDateDrvPart =
+wheel24hPart : Part
+wheel24hPart =
     let
         ( gx, gy ) =
             gmtWheelXY
-
-        ( dx, dy ) =
-            dateDrvXY
 
         wheel24 =
             Transform
@@ -744,33 +808,51 @@ gmtAndDateDrvPart =
                         , Paint 0x00F0C24B (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.62, height = 0.2, bore = 0.25 })
                         ]
                 }
-
-        dateDrv =
-            Paint 0x00F2F4F8
-                (Transform
-                    { x = dx
-                    , y = dy
-                    , z = 0
-                    , rz = 0
-                    , solid =
-                        Fuse
-                            [ spokedWheelSolid 28 2.45 1.9 0.8 4 0.54 0.16
-                            , Paint 0x00F0C24B (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.65, height = 0.2, bore = 0.25 })
-                            ]
-                    }
-                )
     in
     { id = "s8f56-24h-wheel"
-    , reference = "1019 114 / 0802 116"
-    , name = "24-hour wheel & date driving wheel (with contact cams)"
+    , reference = "1019 114"
+    , name = "24-hour wheel (with contact cam)"
     , catalogueStep = 28
     , material = Brass
-    , solid = Fuse [ wheel24, dateDrv ]
+    , solid = wheel24
     , datums = [ Axis "s8f56-24h-drv-axis" ( gx, gy, 0.54 ) ( 0, 0, 1 ) ]
-    , dimensions = [ ( "Warning", Documented 2.0 (ServiceManual 4 "Engages 4281 115 & 4281 119 contact springs from train side") ) ]
+    , dimensions = [ ( "Contact", Documented 1.0 (ServiceManual 4 "Engages 4281 119 24-hour contact spring from train side") ) ]
     , color = 0x00D8B454
     , pivotX = gx
     , pivotY = gy
+    }
+
+
+dateDrivingWheelPart : Part
+dateDrivingWheelPart =
+    let
+        ( dx, dy ) =
+            dateDrvXY
+
+        dateDrv =
+            Transform
+                { x = dx
+                , y = dy
+                , z = 0
+                , rz = 0
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 28 2.45 1.9 0.8 4 0.54 0.16
+                        , Paint 0x00F0C24B (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.65, height = 0.2, bore = 0.25 })
+                        ]
+                }
+    in
+    { id = "s8f56-date-driving"
+    , reference = "0802 116"
+    , name = "Date driving wheel (with contact cam)"
+    , catalogueStep = 29
+    , material = Rubber
+    , solid = dateDrv
+    , datums = [ Axis "s8f56-date-drv-axis" ( dx, dy, 0.54 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Contact", Documented 1.0 (ServiceManual 4 "Engages 4281 115 date-driving contact spring; plastic pinion") ) ]
+    , color = 0x00F2F4F8
+    , pivotX = dx
+    , pivotY = dy
     }
 
 
@@ -855,10 +937,9 @@ centerWheelPart =
     }
 
 
-stemClutchPart : Part
-stemClutchPart =
+stemPart : Part
+stemPart =
     let
-        -- Turned cylindrical stem with pilot, square & fluted crown
         stemShaft =
             Prism
                 { outline = roundedRectOutline 5.3 -0.28 13.7 0.28 0.18
@@ -884,46 +965,57 @@ stemClutchPart =
                         }
                     ]
                 )
-
-        clutch =
-            Paint 0x00A8B0BC
-                (Fuse
-                    [ Prism
-                        { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22
-                        , holes = []
-                        , zMin = 1.08
-                        , height = 0.5
-                        }
-                    , Prism
-                        { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12
-                        , holes = []
-                        , zMin = 1.04
-                        , height = 0.58
-                        }
-                    ]
-                )
     in
-    { id = "s8f56-stem-clutch"
-    , reference = "0351 196 / 0282 117"
-    , name = "Setting stem & clutch wheel"
+    { id = "s8f56-stem"
+    , reference = "0351 196"
+    , name = "Setting stem & crown"
     , catalogueStep = 43
     , material = HardenedSteel
-    , solid = Fuse [ stemShaft, crownHead, clutch ]
+    , solid = Fuse [ stemShaft, crownHead ]
     , datums = [ Axis "s8f56-stem-axis" ( 5.4, 0, 1.33 ) ( 1, 0, 0 ) ]
     , dimensions = [ ( "Crown positions", Documented 3.0 (ServiceManual 5 "Run / Click 1 Jumping Hour & Calendar Check / Click 2 Time Set & Hack") ) ]
     , color = 0x00B8C0CC
-    , pivotX = 8.4
+    , pivotX = 9.4
     , pivotY = 0
     }
 
 
-keylessPart : Part
-keylessPart =
+clutchWheelPart : Part
+clutchWheelPart =
     let
-        ( mx, my ) =
-            minXY
+        clutch =
+            Fuse
+                [ Prism
+                    { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22
+                    , holes = []
+                    , zMin = 1.08
+                    , height = 0.5
+                    }
+                , Prism
+                    { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12
+                    , holes = []
+                    , zMin = 1.04
+                    , height = 0.58
+                    }
+                ]
+    in
+    { id = "s8f56-clutch-wheel"
+    , reference = "0282 117"
+    , name = "Clutch wheel"
+    , catalogueStep = 44
+    , material = HardenedSteel
+    , solid = clutch
+    , datums = [ Axis "s8f56-clutch-axis" ( 7.55, 0, 1.33 ) ( 1, 0, 0 ) ]
+    , dimensions = [ ( "Orientation", Documented 1.0 (ServiceManual 21 "Mount smaller face width toward 0281 115 setting wheel") ) ]
+    , color = 0x00A8B0BC
+    , pivotX = 7.55
+    , pivotY = 0
+    }
 
-        -- Curved watchmaking setting lever (0383 116)
+
+settingLeverPart : Part
+settingLeverPart =
+    let
         settingLever =
             Fuse
                 [ Prism
@@ -934,8 +1026,24 @@ keylessPart =
                     }
                 , Cylinder { x = 8.9, y = -1.25, zMin = 1.68, radius = 0.62, height = 0.18, bore = 0.24 }
                 ]
+    in
+    { id = "s8f56-setting-lever"
+    , reference = "0383 116"
+    , name = "Setting lever"
+    , catalogueStep = 41
+    , material = HardenedSteel
+    , solid = settingLever
+    , datums = [ Plane "s8f56-keyless-plane" 1.68 ]
+    , dimensions = [ ( "Assembly state", Documented 1.0 (ServiceManual 21 "Pull crown to Click 1 before installing/removing keyless") ) ]
+    , color = 0x00AEB6C4
+    , pivotX = 8.9
+    , pivotY = -1.0
+    }
 
-        -- Curved forked yoke with integral return spring arm (0384 116)
+
+yokePart : Part
+yokePart =
+    let
         yoke =
             Fuse
                 [ Prism
@@ -951,70 +1059,131 @@ keylessPart =
                     , height = 0.18
                     }
                 ]
+    in
+    { id = "s8f56-yoke"
+    , reference = "0384 116"
+    , name = "Yoke (with integral return spring)"
+    , catalogueStep = 42
+    , material = HardenedSteel
+    , solid = yoke
+    , datums = [ Plane "s8f56-yoke-plane" 1.68 ]
+    , dimensions = [ ( "Spring tip", Documented 1.0 (ServiceManual 21 "Seat integral yoke spring fully inside main plate frame") ) ]
+    , color = 0x009AA4B2
+    , pivotX = 7.0
+    , pivotY = -2.2
+    }
 
-        -- Curved yoke guard plate (0388 116)
+
+yokeGuardPart : Part
+yokeGuardPart =
+    let
         yokeGuard =
-            Paint 0x00C6CCD6
-                (Prism
-                    { outline = capsuleOutline ( 6.5, -2.8 ) ( 9.8, -1.7 ) 0.85
-                    , holes = []
-                    , zMin = 1.88
-                    , height = 0.11
-                    }
-                )
+            Prism
+                { outline = capsuleOutline ( 6.5, -2.8 ) ( 9.8, -1.7 ) 0.85
+                , holes = []
+                , zMin = 1.88
+                , height = 0.11
+                }
+    in
+    { id = "s8f56-yoke-guard"
+    , reference = "0388 116"
+    , name = "Yoke guard (setting lever jumper)"
+    , catalogueStep = 37
+    , material = HardenedSteel
+    , solid = yokeGuard
+    , datums = [ Plane "s8f56-yoke-guard-plane" 1.88 ]
+    , dimensions = [ ( "Retention", Documented 1.0 (ServiceManual 21 "Secures setting lever, yoke & hack lever detents") ) ]
+    , color = 0x00C6CCD6
+    , pivotX = 8.1
+    , pivotY = -2.25
+    }
+
+
+minuteWheelPart : Part
+minuteWheelPart =
+    let
+        ( mx, my ) =
+            minXY
 
         minuteWheel =
-            Paint 0x00DFBA58
-                (Transform
-                    { x = mx
-                    , y = my
-                    , z = 0
-                    , rz = 0
-                    , solid =
-                        Fuse
-                            [ spokedWheelSolid 28 2.2 1.68 0.72 4 1.72 0.18
-                            , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.68, radius = 0.45, height = 0.26, bore = 0.2 })
-                            ]
-                    }
-                )
-
-        settingWheel =
-            Paint 0x00C49A3E
-                (Transform
-                    { x = 5.4
-                    , y = 2.0
-                    , z = 0
-                    , rz = 0
-                    , solid =
-                        Fuse
-                            [ spokedWheelSolid 20 1.6 1.15 0.56 4 1.74 0.16
-                            , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.7, radius = 0.36, height = 0.22, bore = 0.16 })
-                            ]
-                    }
-                )
-
-        -- Slender train wheel setting / hacking lever (0391 115)
-        hackLever =
-            Paint 0x009AA4B2
-                (Prism
-                    { outline = capsuleOutline ( 2.2, -2.4 ) ( 5.9, -2.2 ) 0.22
-                    , holes = []
-                    , zMin = 1.92
-                    , height = 0.09
-                    }
-                )
+            Transform
+                { x = mx
+                , y = my
+                , z = 0
+                , rz = 0
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 28 2.2 1.68 0.72 4 1.72 0.18
+                        , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.68, radius = 0.45, height = 0.26, bore = 0.2 })
+                        ]
+                }
     in
-    { id = "s8f56-keyless"
-    , reference = "0383 116 / 0384 116 / 0388 116 / 0391 115 / 0261 048 / 0281 115"
-    , name = "Keyless works, minute/setting wheels & train wheel setting lever"
-    , catalogueStep = 41
-    , material = HardenedSteel
-    , solid = Fuse [ settingLever, yoke, yokeGuard, minuteWheel, settingWheel, hackLever ]
-    , datums = [ Plane "s8f56-keyless-plane" 1.68 ]
-    , dimensions = [ ( "Assembly state", Documented 1.0 (ServiceManual 21 "Pull crown to Click 1 before installing/removing keyless & hack lever") ) ]
-    , color = 0x00AEB6C4
+    { id = "s8f56-minute-wheel"
+    , reference = "0261 048"
+    , name = "Minute wheel"
+    , catalogueStep = 40
+    , material = Brass
+    , solid = minuteWheel
+    , datums = [ Axis "s8f56-minute-axis" ( mx, my, 1.72 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 28.0 "Couples center wheel to hour wheel & setting wheel" ) ]
+    , color = 0x00DFBA58
     , pivotX = mx
     , pivotY = my
+    }
+
+
+settingWheelPart : Part
+settingWheelPart =
+    let
+        settingWheel =
+            Transform
+                { x = 5.4
+                , y = 2.0
+                , z = 0
+                , rz = 0
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 20 1.6 1.15 0.56 4 1.74 0.16
+                        , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.7, radius = 0.36, height = 0.22, bore = 0.16 })
+                        ]
+                }
+    in
+    { id = "s8f56-setting-wheel"
+    , reference = "0281 115"
+    , name = "Setting wheel"
+    , catalogueStep = 36
+    , material = Brass
+    , solid = settingWheel
+    , datums = [ Axis "s8f56-setting-axis" ( 5.4, 2.0, 1.74 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Orientation", Documented 1.0 (ServiceManual 21 "Install top face up meshing 0282 117 clutch & 0261 048 minute wheel") ) ]
+    , color = 0x00C49A3E
+    , pivotX = 5.4
+    , pivotY = 2.0
+    }
+
+
+hackLeverPart : Part
+hackLeverPart =
+    let
+        hackLever =
+            Prism
+                { outline = capsuleOutline ( 2.2, -2.4 ) ( 5.9, -2.2 ) 0.22
+                , holes = []
+                , zMin = 1.92
+                , height = 0.09
+                }
+    in
+    { id = "s8f56-hack-lever"
+    , reference = "0391 115"
+    , name = "Train wheel setting (hack) lever"
+    , catalogueStep = 38
+    , material = HardenedSteel
+    , solid = hackLever
+    , datums = [ Plane "s8f56-hack-plane" 1.92 ]
+    , dimensions = [ ( "Hacking", Documented 1.0 (ServiceManual 21 "Stops train and triggers reset contact at Click 2") ) ]
+    , color = 0x009AA4B2
+    , pivotX = 4.0
+    , pivotY = -2.3
     }
 
 
@@ -1551,18 +1720,29 @@ allParts =
     , dialHoldingRingPart
     , dateGuardPart
     , gmtClutchPart
+    , dialWasherPart
     , dateDialPart
     , hourWheelPart
-    , gmtInterPart
+    , inter24hWheelPart
+    , hourCorrector3Part
     , dateJumperPart
     , calendarPlatePart
-    , hourCorrectorsPart
+    , hourCorrector2Part
+    , interDateDrivingPart
+    , hourCorrector1Part
     , ultrasonicRotorPart
-    , gmtAndDateDrvPart
+    , wheel24hPart
+    , dateDrivingWheelPart
     , ultrasonicStatorPart
     , centerWheelPart
-    , stemClutchPart
-    , keylessPart
+    , stemPart
+    , clutchWheelPart
+    , settingLeverPart
+    , yokePart
+    , yokeGuardPart
+    , minuteWheelPart
+    , settingWheelPart
+    , hackLeverPart
     , statorPart
     , rotorPart
     , fifthWheelPart
@@ -1623,23 +1803,34 @@ catalogue =
     , Catalogue.Entry 8 833 620 "electronics" "4003 091 / 4281 115 / 119" "196 kHz circuit block, contact springs & (–) lead"
     , Catalogue.Entry 13 184 960 "motor" "4002 115" "Coil block (3.6–4.0 kΩ stepping coil)"
     , Catalogue.Entry 14 830 675 "calendar" "0808 127" "Date dial guard (screwless bayonet)"
-    , Catalogue.Entry 15 830 720 "gmt" "0273 113 / 0491 016" "24-hour clutch wheel & dial washer"
+    , Catalogue.Entry 15 830 720 "gmt" "0273 113" "24-hour clutch wheel"
+    , Catalogue.Entry 16 830 742 "gmt" "0491 016" "Dial washer"
     , Catalogue.Entry 17 830 765 "calendar" "0878 356" "Date dial (1–31 perpetual calendar)"
     , Catalogue.Entry 18 121 900 "gmt" "0273 114" "Hour wheel (with dedicated lubricating hole)"
-    , Catalogue.Entry 19 121 960 "gmt" "0817 117 / 0168 014" "Intermediate 24-hour & 3rd hour corrector wheels"
+    , Catalogue.Entry 19 121 960 "gmt" "0817 117" "Intermediate 24-hour wheel"
+    , Catalogue.Entry 20 121 990 "gmt" "0168 014" "3rd hour corrector wheel"
     , Catalogue.Entry 22 121 1020 "calendar" "0810 116 / 0012 354" "Date jumper & 4 screws"
     , Catalogue.Entry 23 121 1080 "calendar" "0195 014" "Calendar plate"
-    , Catalogue.Entry 24 121 1140 "gmt" "0168 011 / 013 · 4247 018 · 0817 118" "1st/2nd hour correctors, bush & inter. date wheel"
+    , Catalogue.Entry 24 121 1140 "gmt" "0168 013 / 4247 018" "2nd hour corrector wheel & guide bush"
+    , Catalogue.Entry 25 121 1170 "calendar" "0817 118" "Intermediate date driving wheel"
     , Catalogue.Entry 27 184 1020 "ultrasonic" "4062 117" "Ultrasonic rotor (piezo ring & plastic pinion)"
-    , Catalogue.Entry 28 121 1200 "gmt" "1019 114 / 0802 116" "24-hour wheel & date driving wheel (contact cams)"
+    , Catalogue.Entry 28 121 1200 "gmt" "1019 114" "24-hour wheel (with contact cam)"
+    , Catalogue.Entry 29 121 1230 "calendar" "0802 116" "Date driving wheel (with contact cam)"
     , Catalogue.Entry 31 831 780 "train" "0125 254 / 0016 704" "Train wheel bridge (4J) & 2 screws"
     , Catalogue.Entry 32 833 840 "train" "0241 167" "Fourth wheel and pinion (center seconds)"
     , Catalogue.Entry 33 833 900 "train" "0231 116" "Third wheel and pinion"
     , Catalogue.Entry 34 833 960 "train" "0701 116" "Fifth wheel and pinion"
     , Catalogue.Entry 35 184 1100 "motor" "4146 116" "Step-motor rotor (2-pole magnetic)"
+    , Catalogue.Entry 36 834 860 "stem" "0281 115" "Setting wheel"
+    , Catalogue.Entry 37 834 890 "stem" "0388 116" "Yoke guard (setting lever jumper)"
+    , Catalogue.Entry 38 834 920 "stem" "0391 115" "Train wheel setting (hack) lever"
     , Catalogue.Entry 39 184 1160 "motor" "4239 115" "Step-motor stator (permalloy yoke)"
-    , Catalogue.Entry 41 834 970 "stem" "0383 116 / 0384 116 / 0388 116 / 0391 115" "Setting lever, yoke, guard, minute/setting wheels & hack lever"
-    , Catalogue.Entry 43 840 1200 "stem" "0351 196 / 0282 117" "Setting stem & clutch wheel"
+    , Catalogue.Entry 40 834 945 "stem" "0261 048" "Minute wheel"
+    , Catalogue.Entry 41 834 970 "stem" "0383 116" "Setting lever"
+    , Catalogue.Entry 42 834 995 "stem" "0384 116" "Yoke (with integral return spring)"
+    , Catalogue.Entry 43 840 1200 "stem" "0351 196" "Setting stem & crown"
+    , Catalogue.Entry 44 840 1230 "stem" "0282 117" "Clutch wheel"
+    , Catalogue.Entry 45 121 1110 "gmt" "0168 011" "1st hour corrector wheel"
     , Catalogue.Entry 46 833 1040 "train" "0221 122" "Center wheel and pinion (height code 2)"
     , Catalogue.Entry 48 184 1220 "ultrasonic" "4234 115 / 0016 705" "Ultrasonic stator unit (piezo comb) & 2 screws"
     ]
@@ -1647,7 +1838,7 @@ catalogue =
 
 pigment : Int -> Int
 pigment n =
-    if List.member n [ 1, 3, 7, 14, 22, 23, 31 ] then
+    if List.member n [ 1, 3, 7, 14, 22, 23, 31, 37, 38, 41, 42 ] then
         0x00797D84
 
     else if List.member n [ 8 ] then
@@ -1665,10 +1856,10 @@ pigment n =
     else if List.member n [ 35, 39 ] then
         0x00529EE3
 
-    else if List.member n [ 15, 18, 19, 24, 28, 32, 33, 34, 46 ] then
+    else if List.member n [ 15, 16, 18, 19, 20, 24, 28, 32, 33, 34, 36, 40, 45, 46 ] then
         0x00E6BB4F
 
-    else if List.member n [ 17 ] then
+    else if List.member n [ 17, 25, 29 ] then
         0x0097BD54
 
     else
@@ -1709,31 +1900,46 @@ layers =
                 14 ->
                     -4.4
 
+                16 ->
+                    -4.1
+
                 15 ->
-                    -3.9
+                    -3.85
 
                 17 ->
                     -3.4
 
                 18 ->
-                    -2.9
+                    -2.95
 
                 19 ->
-                    -2.5
+                    -2.65
+
+                20 ->
+                    -2.45
 
                 22 ->
                     -2.1
 
                 23 ->
-                    -1.7
+                    -1.75
 
                 24 ->
-                    -1.3
+                    -1.45
+
+                25 ->
+                    -1.35
+
+                45 ->
+                    -1.25
 
                 27 ->
-                    -0.9
+                    -0.95
 
                 28 ->
+                    -0.65
+
+                29 ->
                     -0.5
 
                 4 ->
@@ -1752,28 +1958,46 @@ layers =
                     1.4
 
                 32 ->
-                    0.9
+                    0.95
 
                 33 ->
-                    0.7
+                    0.8
 
                 34 ->
-                    0.6
+                    0.68
 
                 35 ->
-                    0.5
+                    0.56
 
                 39 ->
-                    0.3
+                    0.44
+
+                38 ->
+                    0.34
+
+                37 ->
+                    0.28
+
+                36 ->
+                    0.22
+
+                40 ->
+                    0.18
 
                 41 ->
+                    0.14
+
+                42 ->
                     0.1
 
                 43 ->
-                    -0.2
+                    0.06
+
+                44 ->
+                    0.04
 
                 46 ->
-                    0.0
+                    0.02
 
                 48 ->
                     0.2
@@ -1936,7 +2160,7 @@ disassemblySteps =
       , phaseIndex = 3
       , title = "Lift 24-Hour Clutch Wheel (0273 113) & Dial Washer"
       , side = DialSide
-      , activeCadSteps = [ 15 ]
+      , activeCadSteps = [ 15, 16 ]
       , partCodes = "15 · 0273 113 · 16 · Dial Washer 0491 016"
       , instructions = "Lift off the 0491 016 dial washer and 0273 113 24-hour clutch wheel straight up from the center pipe."
       , cautionNote = Nothing
@@ -1960,7 +2184,7 @@ disassemblySteps =
       , phaseIndex = 3
       , title = "Lift Hour Wheel (0273 114) & GMT/Corrector Intermediates"
       , side = DialSide
-      , activeCadSteps = [ 18, 19 ]
+      , activeCadSteps = [ 18, 19, 20 ]
       , partCodes = "18 · 0273 114 · 19 · 0817 117 · 20 · 0168 014"
       , instructions = "Lift 0273 114 hour wheel (noting its dedicated side lubricating hole), 0817 117 intermediate 24-hour wheel, and 0168 014 3rd hour corrector wheel."
       , cautionNote = Nothing
@@ -1984,7 +2208,7 @@ disassemblySteps =
       , phaseIndex = 3
       , title = "Remove Hour Correctors (0168 011/013) & Inter. Date Wheel"
       , side = DialSide
-      , activeCadSteps = [ 24 ]
+      , activeCadSteps = [ 24, 25, 45 ]
       , partCodes = "24 · 0168 013 · 25 · 0817 118 · 26 · 4247 018 · 45 · 0168 011"
       , instructions = "Lift 0168 013 2nd hour corrector with its 4247 018 guide bush, 0168 011 1st hour corrector, and 0817 118 intermediate date driving wheel."
       , cautionNote = Nothing
@@ -1996,13 +2220,13 @@ disassemblySteps =
       , phaseIndex = 3
       , title = "Lift Ultrasonic Rotor (4062 117), 24H & Date Driving Wheels"
       , side = DialSide
-      , activeCadSteps = [ 27, 28 ]
+      , activeCadSteps = [ 27, 28, 29 ]
       , partCodes = "27 · Ultrasonic Rotor 4062 117 · 28 · 1019 114 · 29 · 0802 116"
       , instructions = "Grip 4062 117 ultrasonic rotor ONLY on its beveled outer rim with clean plastic tweezers (Tech Guide p.20) and lift straight up. Then lift 1019 114 24-hour wheel and 0802 116 date driving wheel."
       , cautionNote = Just "ULTRA-FRAGILE & STRICTLY DRY: Never touch the ultrasonic rotor underside friction face or crush the plastic pinions on 4062 117 and 0802 116!"
       , beacons =
             [ Beacon "8f56-b-urotor" "4062 117 Ultrasonic Rotor" DelicatePart DialSide 27 (Point3D -5.4 3.8 0.56) "Grip beveled outer rim ONLY; keep underside spotless & dry!"
-            , Beacon "8f56-b-datedrv" "0802 116 Plastic Pinion" DelicatePart DialSide 28 (Point3D -5.8 -3.6 0.64) "Plastic pinion deforms easily — lift straight up."
+            , Beacon "8f56-b-datedrv" "0802 116 Plastic Pinion" DelicatePart DialSide 29 (Point3D -5.8 -3.6 0.64) "Plastic pinion deforms easily — lift straight up."
             ]
       , action = NoAction
       }
@@ -2050,7 +2274,7 @@ disassemblySteps =
       , phaseIndex = 5
       , title = "Remove Keyless Works, Hack Lever & Setting Stem"
       , side = TrainSide
-      , activeCadSteps = [ 41, 43 ]
+      , activeCadSteps = [ 36, 37, 38, 40, 41, 42, 43, 44 ]
       , partCodes = "36–44 · 0391 115 / 0388 116 / 0383 116 / 0384 116 / 0351 196 / 0282 117"
       , instructions = "Lift 0281 115 setting wheel, 0388 116 yoke guard, 0391 115 train wheel setting lever, 0261 048 minute wheel, 0383 116 setting lever, 0384 116 yoke, 0351 196 setting stem, and 0282 117 clutch wheel."
       , cautionNote = Just "Handle 0384 116 carefully so its integral yoke spring is not deformed (p.21)."
@@ -2146,7 +2370,7 @@ reassemblySteps =
       , phaseIndex = 2
       , title = "Install Stem (0351 196), Clutch (0282 117) & Keyless Works"
       , side = TrainSide
-      , activeCadSteps = [ 43, 41 ]
+      , activeCadSteps = [ 43, 44, 42, 41, 40, 38, 37, 36 ]
       , partCodes = "36–44 · 0351 196 / 0282 117 / 0383 116 / 0384 116 / 0391 115"
       , instructions = "Lubricate stem/clutch and keyless detents with Moebius F (9504) and minute/setting posts with Moebius V. Mount 0282 117 clutch with its smaller face width toward 0281 115 setting wheel (p.21). Fit yoke spring inside main plate frame, seat 0261 048 minute wheel, 0391 115 hack lever, 0388 116 guard & 0281 115 setting wheel (top face up). Keep crown at Click 1!"
       , spotIds = [ "8f56-stem-clutch", "8f56-keyless-levers", "8f56-minute-wheel" ]
@@ -2194,7 +2418,7 @@ reassemblySteps =
       , phaseIndex = 4
       , title = "Seat Ultrasonic Rotor (4062 117), 24H & Date Driving Wheels"
       , side = DialSide
-      , activeCadSteps = [ 28, 27 ]
+      , activeCadSteps = [ 29, 28, 27 ]
       , partCodes = "29 · 0802 116 · 28 · 1019 114 · 27 · Ultrasonic Rotor 4062 117"
       , instructions = "Move movement to S-680 Portion A. Seat 0802 116 date driving wheel and 1019 114 24-hour wheel, then drop bone-dry 4062 117 ultrasonic rotor onto the piezo stator gripping ONLY its outer bevel."
       , spotIds = [ "8f56-dry-ultra-rotor" ]
@@ -2205,7 +2429,7 @@ reassemblySteps =
       , phaseIndex = 4
       , title = "Install Hour Corrector Train (0168 011/013) & Inter. Date Wheel"
       , side = DialSide
-      , activeCadSteps = [ 24 ]
+      , activeCadSteps = [ 45, 25, 24 ]
       , partCodes = "45 · 0168 011 · 26 · 4247 018 · 25 · 0817 118 · 24 · 0168 013"
       , instructions = "Dot Moebius V (HP-1300) on corrector studs, seat 0817 118 intermediate date driving wheel meshing with the ultrasonic rotor pinion, then seat 0168 011, 4247 018 guide bush, and 0168 013."
       , spotIds = [ "8f56-gmt-inter-posts" ]
@@ -2227,7 +2451,7 @@ reassemblySteps =
       , phaseIndex = 4
       , title = "Install GMT Intermediates & Hour Wheel (0273 114 Side Lube Hole!)"
       , side = DialSide
-      , activeCadSteps = [ 19, 18 ]
+      , activeCadSteps = [ 20, 19, 18 ]
       , partCodes = "20 · 0168 014 · 19 · 0817 117 · 18 · Hour Wheel 0273 114"
       , instructions = "Seat 0168 014 and 0817 117. Per Seiko Technical Guide p.19, apply a tiny dab of Moebius F (9504) ONLY into the dedicated side lubricating hole of 0273 114 hour wheel — do NOT spill oil inside the pipe or onto the gear teeth."
       , spotIds = [ "8f56-hour-lube-hole" ]
@@ -2238,7 +2462,7 @@ reassemblySteps =
       , phaseIndex = 4
       , title = "Seat Date Dial (0878 356), 24H Clutch & Screwless Bayonet Guard"
       , side = DialSide
-      , activeCadSteps = [ 17, 15, 14 ]
+      , activeCadSteps = [ 17, 15, 16, 14 ]
       , partCodes = "17 · 0878 356 · 16 · 0491 016 · 15 · 0273 113 · 14 · 0808 127"
       , instructions = "Seat 0878 356 date dial, 0273 113 24-hour clutch & 0491 016 dial washer. Lock screwless 0808 127 guard COUNTERCLOCKWISE: hook Protrusion D under main plate first, then work C & E alternately under the plate while snapping A & B onto guide pins (p.19)."
       , spotIds = []

@@ -551,7 +551,7 @@ viewFor spec physics selected hidden cutaway exploded v =
                     crown =
                         v.crown
                 in
-                E.object (( "pose", Movement.poseFor spec physics v.winding { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frameFor spec v v.exhibit)
+                E.object (( "pose", Movement.poseFor spec physics v.winding { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frameForWithHidden spec hidden v v.exhibit)
 
             else
                 E.object

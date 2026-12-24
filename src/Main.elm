@@ -943,7 +943,81 @@ update msg m =
                     done { next | physics = physics, playing = next.playing && not physics.stalled, sound = Acoustics.advance dt next.physics physics m.sound }
 
         Pdf (Manual.Inspect k) ->
-            update (Build (Exploded.Choose (Exploded.Part k))) { m | inspection = Assembly, exploded = True, hidden = [], peeled = [], selected = "all", sidebar = False }
+            update (Pdf (Manual.SoloPart k)) m
+
+        Pdf (Manual.SoloPart 0) ->
+            update (Build (Exploded.Choose Exploded.Plate)) { m | inspection = Assembly, exploded = True, selected = "all", sidebar = False }
+
+        Pdf (Manual.SoloPart k) ->
+            update (Build (Exploded.Choose (Exploded.Part k))) { m | inspection = Assembly, exploded = True, selected = "all", sidebar = False }
+
+        Pdf Manual.BackToMesh ->
+            done { m | inspection = Assembly, exploded = False, selected = "all" }
+
+        Pdf (Manual.TogglePart k) ->
+            let
+                nextHidden =
+                    toggleStepInHidden m.caliber k m.hidden
+
+                showingCover =
+                    (k == 1 || k == 2) && not (List.member (String.fromInt k) nextHidden)
+
+                nextExploded =
+                    if isSoloView m then
+                        False
+
+                    else
+                        m.exploded
+            in
+            done
+                { m
+                    | inspection = Assembly
+                    , exploded = nextExploded
+                    , hidden = nextHidden
+                    , peeled = []
+                    , viewport =
+                        if showingCover then
+                            ensureDialCover m.viewport
+
+                        else
+                            m.viewport
+                }
+
+        Pdf (Manual.FocusPart k) ->
+            let
+                nextHidden =
+                    showStepInHidden m.caliber k m.hidden
+
+                showingCover =
+                    k == 1 || k == 2
+            in
+            done
+                { m
+                    | inspection = Assembly
+                    , exploded = False
+                    , hidden = nextHidden
+                    , peeled = []
+                    , selected = String.fromInt k
+                    , sidebar = False
+                    , viewport =
+                        if showingCover then
+                            ensureDialCover m.viewport
+
+                        else
+                            m.viewport
+                }
+
+        Pdf Manual.ShowAllParts ->
+            done { m | inspection = Assembly, exploded = False, hidden = [], peeled = [], selected = "all", viewport = ensureDialCover m.viewport }
+
+        Pdf Manual.HideCovers ->
+            done { m | inspection = Assembly, exploded = False, hidden = coverHiddenKeys m.caliber, peeled = [], selected = "all" }
+
+        Pdf Manual.ShowGearsOnly ->
+            done { m | inspection = Assembly, exploded = False, hidden = nonGearHiddenKeys m.caliber, peeled = [], selected = "all" }
+
+        Pdf Manual.HideAllParts ->
+            done { m | inspection = Assembly, exploded = False, hidden = allStepKeys m.caliber, peeled = [], selected = "all" }
 
         Pdf action ->
             done { m | manual = Manual.update action m.manual }
@@ -1424,6 +1498,181 @@ guideStep m =
             0
 
 
+isSoloView m =
+    m.exploded
+        && (case m.viewport.exhibit.mode of
+                Exploded.Part _ ->
+                    True
+
+                Exploded.Plate ->
+                    True
+
+                _ ->
+                    False
+           )
+
+
+catalogueSelectedStep m =
+    if m.exploded then
+        case m.viewport.exhibit.mode of
+            Exploded.Part n ->
+                n
+
+            Exploded.Plate ->
+                0
+
+            _ ->
+                -1
+
+    else
+        String.toInt m.selected |> Maybe.withDefault -1
+
+
+ensureDialCover viewport =
+    let
+        crown =
+            viewport.crown
+    in
+    { viewport | crown = { crown | cover = Crown.Dial } }
+
+
+allCatalogueEntries : Caliber.Spec -> List Catalogue.Entry
+allCatalogueEntries cal =
+    Catalogue.Entry 0 0 0 "main-plate" "" "Main plate" :: cal.catalogue
+
+
+allStepKeys : Caliber.Spec -> List String
+allStepKeys cal =
+    List.map (String.fromInt << .number) (allCatalogueEntries cal)
+
+
+expandHiddenGroupsForStep : Caliber.Spec -> Int -> List String -> List String
+expandHiddenGroupsForStep cal step hidden =
+    let
+        entries =
+            allCatalogueEntries cal
+
+        groupOfStep =
+            entries
+                |> List.filter (\e -> e.number == step)
+                |> List.head
+                |> Maybe.map .part
+                |> Maybe.withDefault ""
+    in
+    if groupOfStep /= "" && List.member groupOfStep hidden then
+        let
+            groupKeys =
+                entries
+                    |> List.filter (\e -> e.part == groupOfStep)
+                    |> List.map (String.fromInt << .number)
+
+            withoutGroup =
+                List.filter ((/=) groupOfStep) hidden
+        in
+        withoutGroup ++ List.filter (\k -> not (List.member k withoutGroup)) groupKeys
+
+    else
+        hidden
+
+
+toggleStepInHidden : Caliber.Spec -> Int -> List String -> List String
+toggleStepInHidden cal step hidden =
+    let
+        key =
+            String.fromInt step
+
+        expanded =
+            expandHiddenGroupsForStep cal step hidden
+    in
+    if List.member key expanded then
+        List.filter ((/=) key) expanded
+
+    else
+        key :: expanded
+
+
+showStepInHidden : Caliber.Spec -> Int -> List String -> List String
+showStepInHidden cal step hidden =
+    let
+        key =
+            String.fromInt step
+
+        expanded =
+            expandHiddenGroupsForStep cal step hidden
+    in
+    List.filter ((/=) key) expanded
+
+
+isCoverEntry : Catalogue.Entry -> Bool
+isCoverEntry entry =
+    let
+        lower =
+            String.toLower entry.name
+
+        has kw =
+            String.contains kw lower
+    in
+    entry.number
+        /= 0
+        && (List.member entry.part [ "pointers", "dial", "solar", "power", "electronics", "bridges" ]
+                || has "bridge"
+                || has "cock"
+                || has "cover"
+                || has "guard"
+                || has "holder"
+                || has "framework"
+                || has "oscillating weight"
+                || has "supporter"
+                || has "calendar plate"
+                || has "lower plate"
+                || has "washer"
+                || has "holding ring"
+                || has "cock screw"
+                || has "stud screw"
+                || has "ratchet wheel screw"
+                || has "bridge screw"
+                || has "spring screw"
+           )
+
+
+coverHiddenKeys : Caliber.Spec -> List String
+coverHiddenKeys cal =
+    allCatalogueEntries cal
+        |> List.filter isCoverEntry
+        |> List.map (String.fromInt << .number)
+
+
+isGearEntry : Catalogue.Entry -> Bool
+isGearEntry entry =
+    let
+        lower =
+            String.toLower entry.name
+
+        has kw =
+            String.contains kw lower
+    in
+    entry.number
+        /= 0
+        && not (isCoverEntry entry)
+        && not (has "lever")
+        && (has "wheel"
+                || has "pinion"
+                || has "barrel"
+                || has "rotor"
+                || has "date dial"
+                || has "day star"
+                || has "pallet fork"
+                || has "balance complete"
+           )
+
+
+nonGearHiddenKeys : Caliber.Spec -> List String
+nonGearHiddenKeys cal =
+    allCatalogueEntries cal
+        |> List.filter (not << isGearEntry)
+        |> List.map (String.fromInt << .number)
+
+
 toolbar m zoom items =
     div [ class "tools" ]
         (div [ class "zoom" ]
@@ -1656,7 +1905,7 @@ view m =
                             [ transport m, hints "Drag to rotate" ]
                 )
             ]
-        , Html.map Pdf (Manual.viewFor m.caliber (guideStep m) m.manual)
+        , Html.map Pdf (Manual.viewFor m.caliber (m.hidden ++ studyPeel m) (isSoloView m) (catalogueSelectedStep m) m.manual)
         ]
 
 

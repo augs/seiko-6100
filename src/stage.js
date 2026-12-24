@@ -416,10 +416,12 @@ export class Stage extends HTMLElement {
           ? 0.65 * f.crownFlash
           : targets.includes(l.userData.key)
             ? 0.46
-            : l.userData.id === f.selected
+            : l.userData.id === f.selected || l.userData.key === f.selected
               ? f.tint * flash
               : 0;
-      glowing ||= flash > 0 && l.userData.id === f.selected;
+      glowing ||=
+        flash > 0 &&
+        (l.userData.id === f.selected || l.userData.key === f.selected);
     }
     this.syncBeacons(f.beacons, f.layout, f.spacing);
     if (glowing)

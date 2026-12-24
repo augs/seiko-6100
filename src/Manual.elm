@@ -9,6 +9,7 @@ import Html.Events exposing (on, onClick, onInput, preventDefaultOn)
 import Html.Keyed
 import Json.Decode as D
 import Json.Encode as E
+import Ui exposing (icon)
 
 
 type alias ViewPan =
@@ -64,6 +65,14 @@ type Msg
     | Release
     | Error String
     | Inspect Int
+    | TogglePart Int
+    | FocusPart Int
+    | SoloPart Int
+    | BackToMesh
+    | ShowAllParts
+    | HideCovers
+    | ShowGearsOnly
+    | HideAllParts
 
 
 update : Msg -> State -> State
@@ -191,21 +200,21 @@ notesFor spec =
             [ para summaryLine
             , para "High-accuracy thermo-compensated 196,608 Hz quartz movement (±20 sec/year) featuring a true independent-hour GMT train driven by a 2-pole step motor (4002 115 coil, 4239 115 stator, 4146 116 rotor) and a perpetual calendar to the year 2100 driven by a piezoelectric ultrasonic motor (4234 115 stator, 4062 117 rotor)."
             , para "Powered by a BR2412 / CR2412 3.0 V lithium cell (~10-year life, < 1.3 µA whole-movement consumption). Battery changes require an AC All-Reset (> 3 s) followed by Ø / Y / M / D perpetual calendar terminal programming."
-            , para "Use Service for the 19-step disassembly and 18-step reassembly & Moebius lubrication checklist, or open the Parts Catalogue to inspect all 27 sculpted 8F56A subassemblies."
+            , para ("Use Service for the 19-step disassembly and 18-step reassembly & Moebius lubrication checklist, or open the Parts Catalogue to inspect and toggle all " ++ String.fromInt (List.length spec.catalogue) ++ " individual 8F56A components.")
             ]
 
         "citizen-a710g" ->
             [ para summaryLine
             , para "Citizen Eco-Drive solar quartz movement (32,768 Hz, 9 jewels) with a translucent dial over an amorphous silicon solar cell charging an MT920 secondary capacitor cell."
             , para "Features a 2-pole stepping motor, jewelled 9-jewel going train bridge, dual-time hour correction train, and strict dry-zone assembly around the stator bore, coil leads, and solar contacts."
-            , para "Use Service for the disassembly, lubrication, and reassembly checklist, or open the Parts Catalogue to inspect all 24 sculpted A710G subassemblies."
+            , para ("Use Service for the disassembly, lubrication, and reassembly checklist, or open the Parts Catalogue to inspect and toggle all " ++ String.fromInt (List.length spec.catalogue) ++ " individual A710G components.")
             ]
 
         "seiko-6106a" ->
             [ para summaryLine
             , para "Seiko 6106A (Cal. 6106A 25J, Seiko Five Deluxe) extends the 61A architecture with Seiko's bi-directional Magic Lever automatic winding framework, day/date calendar mechanism, and a second-setting (hacking) lever."
             , para "Automatic-only winding (no manual-wind crown engagement): the oscillating weight drives the pawl lever and transmission wheel to wind the slipping mainspring barrel."
-            , para "Use Service for full disassembly and reassembly checklists with Moebius lubrication points, or open the Parts Catalogue to inspect individual components."
+            , para ("Use Service for full disassembly and reassembly checklists with Moebius lubrication points, or open the Parts Catalogue to inspect and toggle all " ++ String.fromInt (List.length spec.catalogue) ++ " individual 6106A components.")
             ]
 
         _ ->
@@ -218,11 +227,11 @@ notesFor spec =
 
 view : Int -> State -> Html Msg
 view =
-    viewFor Caliber.default
+    viewFor Caliber.default [] False
 
 
-viewFor : Caliber.Spec -> Int -> State -> Html Msg
-viewFor spec selectedStep state =
+viewFor : Caliber.Spec -> List String -> Bool -> Int -> State -> Html Msg
+viewFor spec hidden isSolo selectedStep state =
     let
         modal heading children =
             div [ class "veil" ]
@@ -250,13 +259,97 @@ viewFor spec selectedStep state =
 
         Preview _ _ ->
             let
+                allEntries =
+                    Catalogue.Entry 0 0 0 "main-plate" "" "Main plate" :: spec.catalogue
+
+                isHidden entry =
+                    List.member (String.fromInt entry.number) hidden || List.member entry.part hidden
+
+                visibleCount =
+                    List.length (List.filter (not << isHidden) allEntries)
+
+                totalCount =
+                    List.length allEntries
+
                 entryRow entry =
-                    button
-                        [ classList [ ( "pair", True ), ( "chosen", entry.number == selectedStep ) ]
-                        , onClick (Inspect entry.number)
+                    let
+                        partHidden =
+                            isHidden entry
+                    in
+                    div
+                        [ classList
+                            [ ( "cat-row", True )
+                            , ( "chosen", entry.number == selectedStep )
+                            , ( "is-hidden", partHidden )
+                            ]
                         ]
-                        [ span [] [ text (String.fromInt entry.number ++ " · " ++ entry.name) ]
-                        , span [] [ text entry.code ]
+                        [ button
+                            [ class "cat-eye"
+                            , onClick (TogglePart entry.number)
+                            , title
+                                (if partHidden then
+                                    "Show " ++ entry.name
+
+                                 else
+                                    "Hide " ++ entry.name
+                                )
+                            , attribute "aria-label"
+                                (if partHidden then
+                                    "Show " ++ entry.name
+
+                                 else
+                                    "Hide " ++ entry.name
+                                )
+                            , attribute "aria-pressed"
+                                (if partHidden then
+                                    "false"
+
+                                 else
+                                    "true"
+                                )
+                            ]
+                            [ icon
+                                (if partHidden then
+                                    "EyeOff"
+
+                                 else
+                                    "Eye"
+                                )
+                            ]
+                        , button
+                            [ class "cat-main"
+                            , onClick
+                                (if isSolo then
+                                    SoloPart entry.number
+
+                                 else
+                                    FocusPart entry.number
+                                )
+                            , title
+                                (if isSolo then
+                                    "Solo " ++ entry.name
+
+                                 else
+                                    "Highlight " ++ entry.name ++ " in mesh"
+                                )
+                            ]
+                            [ span [ class "cat-num" ] [ text (String.fromInt entry.number) ]
+                            , span [ class "cat-name" ] [ text entry.name ]
+                            , if entry.code /= "" then
+                                span [ class "cat-code" ] [ text entry.code ]
+
+                              else
+                                text ""
+                            ]
+                        , button
+                            [ classList
+                                [ ( "cat-solo", True )
+                                , ( "active", isSolo && entry.number == selectedStep )
+                                ]
+                            , onClick (SoloPart entry.number)
+                            , title ("Solo " ++ entry.name)
+                            ]
+                            [ text "Solo" ]
                         ]
             in
             section [ class "manual-pane" ]
@@ -264,9 +357,44 @@ viewFor spec selectedStep state =
                     [ span [] [ text (spec.brand ++ " " ++ spec.code ++ " · Parts Catalogue") ]
                     , button [ class "tool", onClick Close, title "Close catalogue", attribute "aria-label" "Close catalogue" ] [ text "×" ]
                     ]
+                , div [ class "manual-tools" ]
+                    [ div [ class "manual-status" ]
+                        (if isSolo then
+                            [ button [ class "back-mesh", onClick BackToMesh ] [ text "← Back to mesh" ]
+                            , span [ class "vis-count" ] [ text (String.fromInt visibleCount ++ "/" ++ String.fromInt totalCount ++ " visible") ]
+                            ]
+
+                         else
+                            [ span [ class "vis-count" ] [ text (String.fromInt visibleCount ++ "/" ++ String.fromInt totalCount ++ " visible · tap eye to inspect mesh") ] ]
+                        )
+                    , div [ class "preset-row" ]
+                        [ button
+                            [ classList [ ( "preset-btn", True ), ( "active", not isSolo && visibleCount == totalCount ) ]
+                            , onClick ShowAllParts
+                            ]
+                            [ text "All" ]
+                        , button
+                            [ class "preset-btn"
+                            , onClick HideCovers
+                            , title "Hide hands, dial, bridges, plates & covers to inspect internal gears"
+                            ]
+                            [ text "No covers" ]
+                        , button
+                            [ class "preset-btn"
+                            , onClick ShowGearsOnly
+                            , title "Show only gears, pinions, wheels & rotors to inspect tooth meshing"
+                            ]
+                            [ text "Gears" ]
+                        , button
+                            [ classList [ ( "preset-btn", True ), ( "active", not isSolo && visibleCount == 0 ) ]
+                            , onClick HideAllParts
+                            ]
+                            [ text "None" ]
+                        ]
+                    ]
                 , div [ class "sheet" ]
-                    [ div [ class "list", style "padding" "16px", style "overflow-y" "auto", style "width" "100%" ]
-                        (List.map entryRow spec.catalogue)
+                    [ div [ class "cat-list" ]
+                        (List.map entryRow allEntries)
                     ]
                 , guideNavFor spec selectedStep
                 ]

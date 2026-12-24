@@ -405,26 +405,75 @@ dateDialPart =
     let
         ring =
             Cylinder { x = 0, y = 0, zMin = 0.02, radius = 11.75, height = 0.14, bore = 8.7 }
-
-        jumper =
-            Paint 0x00A8B0BC
-                (Prism
-                    { outline = ringOutline 7.5 8.55 (degrees 68) (degrees 126) 20
-                    , holes = []
-                    , zMin = 0.02
-                    , height = 0.12
-                    }
-                )
     in
     { id = "a710-date-dial"
-    , reference = "108 / 109-63"
-    , name = "Date dial (1–31 ring) & date jumper"
+    , reference = "108"
+    , name = "Date dial (1–31 printed ring)"
     , catalogueStep = 12
     , material = NickelSilver
-    , solid = Fuse [ ring, jumper ]
+    , solid = ring
     , datums = [ Plane "a710-date-dial" 0.02 ]
     , dimensions = [ ( "Outer diameter", Inferred 23.5 "1–31 printed date ring indexed by 109-63 jumper" ) ]
     , color = 0x00EFECE4
+    , pivotX = 0
+    , pivotY = 0
+    }
+
+
+dateJumperPart : Part
+dateJumperPart =
+    let
+        springArm =
+            Prism
+                { outline = ringOutline 7.6 8.35 (degrees 64) (degrees 124) 20
+                , holes = []
+                , zMin = 0.02
+                , height = 0.12
+                }
+
+        beak =
+            Prism
+                { outline = capsuleOutline ( 3.1, 7.6 ) ( 3.9, 8.65 ) 0.32
+                , holes = []
+                , zMin = 0.02
+                , height = 0.12
+                }
+
+        foot =
+            Cylinder { x = -4.2, y = 6.9, zMin = 0.02, radius = 0.78, height = 0.12, bore = 0.34 }
+    in
+    { id = "a710-date-jumper"
+    , reference = "109-63"
+    , name = "Date jumper"
+    , catalogueStep = 11
+    , material = HardenedSteel
+    , solid = Fuse [ springArm, beak, foot ]
+    , datums = [ Plane "a710-date-jumper" 0.02 ]
+    , dimensions = [ ( "Indexing", Documented 31.0 (ServiceManual 4 "31-position date ring indexing jumper spring") ) ]
+    , color = 0x00B4BCC8
+    , pivotX = 0
+    , pivotY = 8.0
+    }
+
+
+dialWashersPart : Part
+dialWashersPart =
+    let
+        washers =
+            Fuse
+                [ Cylinder { x = 0, y = 0, zMin = -0.17, radius = 1.95, height = 0.035, bore = 1.15 }
+                , Paint 0x00C8A44C (Cylinder { x = 0, y = 0, zMin = -0.12, radius = 1.65, height = 0.03, bore = 1.08 })
+                ]
+    in
+    { id = "a710-dial-washers"
+    , reference = "078-42 / 078-04"
+    , name = "Dial washers (1 & 2)"
+    , catalogueStep = 13
+    , material = Brass
+    , solid = washers
+    , datums = [ Axis "a710-dial-washer-axis" ( 0, 0, -0.17 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Washers", Documented 2.0 (ServiceManual 5 "078-42 dial washer (1) & 078-04 dial washer (2)") ) ]
+    , color = 0x00DFC272
     , pivotX = 0
     , pivotY = 0
     }
@@ -438,38 +487,28 @@ hourWheelPart =
                 [ Cut
                     (Prism { outline = Cycloid.cadOutline 36 12 2.45, holes = [], zMin = 0.04, height = 0.14 })
                     [ Cylinder { x = 0, y = 0, zMin = 0.0, radius = 0.85, height = 0.24, bore = 0 } ]
-                , Cylinder { x = 0, y = 0, zMin = -0.12, radius = 1.05, height = 0.3, bore = 0.72 }
-                , Paint 0x00DFC272 (Cylinder { x = 0, y = 0, zMin = -0.16, radius = 1.85, height = 0.04, bore = 1.15 })
+                , Cylinder { x = 0, y = 0, zMin = -0.11, radius = 1.02, height = 0.29, bore = 0.72 }
                 ]
     in
     { id = "a710-hour-wheel"
-    , reference = "075-468 / 078-42 / 078-04"
-    , name = "Hour wheel & dial washers (1 & 2)"
+    , reference = "075-468"
+    , name = "Hour wheel"
     , catalogueStep = 14
     , material = Brass
     , solid = gear
-    , datums = [ Axis "a710-hour-axis" ( 0, 0, -0.16 ) ( 0, 0, 1 ) ]
-    , dimensions = [ ( "Dial washers", Documented 2.0 (ServiceManual 5 "078-42 dial washer (1) & 078-04 dial washer (2)") ) ]
+    , datums = [ Axis "a710-hour-axis" ( 0, 0, -0.11 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 36.0 "Hour wheel engaging minute pinion & jumping-hour train" ) ]
     , color = 0x00E4C776
     , pivotX = 0
     , pivotY = 0
     }
 
 
-calendarWheelsPart : Part
-calendarWheelsPart =
+dateDrivingWheelPart : Part
+dateDrivingWheelPart =
     let
         ( dx, dy ) =
             dateDrvXY
-
-        inter =
-            Transform
-                { x = dx + 3.4
-                , y = dy - 1.6
-                , z = 0
-                , rz = 0
-                , solid = Cylinder { x = 0, y = 0, zMin = 0.04, radius = 1.55, height = 0.14, bore = 0.35 }
-                }
 
         driver =
             Transform
@@ -478,92 +517,314 @@ calendarWheelsPart =
                 , z = 0
                 , rz = 0
                 , solid =
-                    Cut
-                        (Prism { outline = Cycloid.cadOutline 32 10 2.1, holes = [], zMin = 0.04, height = 0.14 })
-                        [ Cylinder { x = 0, y = 0, zMin = 0.0, radius = 0.42, height = 0.24, bore = 0 } ]
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 32 10 1.92, holes = [], zMin = 0.06, height = 0.14 })
+                            [ Cylinder { x = 0, y = 0, zMin = 0.02, radius = 0.44, height = 0.22, bore = 0 } ]
+                        , Paint 0x00C8CED6 (Prism { outline = capsuleOutline ( 0.0, 0.0 ) ( -2.2, -1.6 ) 0.28, holes = [], zMin = 0.03, height = 0.08 })
+                        ]
                 }
     in
-    { id = "a710-calendar-wheels"
-    , reference = "100-57 / 103-114"
-    , name = "Intermediate & date dial driving wheels"
+    { id = "a710-date-driver"
+    , reference = "103-114"
+    , name = "Date dial driving wheel"
     , catalogueStep = 15
     , material = Brass
-    , solid = Fuse [ inter, driver ]
-    , datums = [ Axis "a710-date-driver" ( dx, dy, 0.04 ) ( 0, 0, 1 ) ]
-    , dimensions = [ ( "Date drive", Documented 24.0 (ServiceManual 4 "24-hour date driving train") ) ]
+    , solid = driver
+    , datums = [ Axis "a710-date-driver" ( dx, dy, 0.06 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Date drive", Documented 24.0 (ServiceManual 4 "24-hour date driving wheel with advancing finger") ) ]
     , color = 0x00DBBE6D
     , pivotX = dx
     , pivotY = dy
     }
 
 
-dualTimePart : Part
-dualTimePart =
+interDateWheelPart : Part
+interDateWheelPart =
     let
-        lowerPlate =
-            Prism
-                { outline = [ ( -3.2, -3.4 ), ( 5.8, -3.4 ), ( 6.2, 2.2 ), ( -2.4, 2.6 ) ]
-                , holes = []
-                , zMin = 0.24
-                , height = 0.12
+        ( dx, dy ) =
+            dateDrvXY
+
+        ix =
+            dx + 3.0
+
+        iy =
+            dy - 1.2
+
+        wheel =
+            Transform
+                { x = ix
+                , y = iy
+                , z = 0
+                , rz = 0
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 22 10 1.32, holes = [], zMin = 0.06, height = 0.14 })
+                            [ Cylinder { x = 0, y = 0, zMin = 0.02, radius = 0.34, height = 0.22, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.04, radius = 0.42, height = 0.18, bore = 0.24 })
+                        ]
                 }
-
-        w1 =
-            Paint 0x00E2C678 (Cylinder { x = 3.2, y = -0.8, zMin = 0.22, radius = 1.3, height = 0.16, bore = 0.32 })
-
-        w2 =
-            Paint 0x00D8BA68 (Cylinder { x = 0.6, y = -2.2, zMin = 0.22, radius = 1.25, height = 0.16, bore = 0.32 })
-
-        w3 =
-            Paint 0x00CEAF5E (Cylinder { x = -1.9, y = -1.0, zMin = 0.22, radius = 1.25, height = 0.16, bore = 0.32 })
     in
-    { id = "a710-dual-time"
-    , reference = "087-172 / 087-178 / 087-179 / 713-116"
-    , name = "Dual-time correcting wheels (1–3) & lower plate"
+    { id = "a710-inter-date"
+    , reference = "100-57"
+    , name = "Intermediate date wheel"
     , catalogueStep = 16
-    , material = NickelSilver
-    , solid = Fuse [ lowerPlate, w1, w2, w3 ]
-    , datums = [ Plane "a710-lower-plate" 0.24 ]
-    , dimensions = [ ( "Dual-time train", Documented 3.0 (ServiceManual 5 "Independent jumping-hour local time correction gears") ) ]
-    , color = 0x00C2C8D1
-    , pivotX = 0.6
-    , pivotY = -1.0
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-inter-date-axis" ( ix, iy, 0.06 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 22.0 "Couples hour wheel train to 103-114 date driving wheel" ) ]
+    , color = 0x00E0BA58
+    , pivotX = ix
+    , pivotY = iy
     }
 
 
-minuteTrainPart : Part
-minuteTrainPart =
+dualTimeWheel1Part : Part
+dualTimeWheel1Part =
+    let
+        ( wx, wy ) =
+            ( 3.1, -0.8 )
+
+        wheel =
+            Transform
+                { x = wx
+                , y = wy
+                , z = 0
+                , rz = 0.08
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 22 10 1.385, holes = [], zMin = 0.24, height = 0.14 })
+                            [ Cylinder { x = 0, y = 0, zMin = 0.2, radius = 0.34, height = 0.22, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.22, radius = 0.42, height = 0.18, bore = 0.24 })
+                        ]
+                }
+    in
+    { id = "a710-dual-time-1"
+    , reference = "087-172"
+    , name = "Dual-time correcting wheel (1)"
+    , catalogueStep = 17
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-dt1-axis" ( wx, wy, 0.24 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Documented 22.0 (ServiceManual 5 "1st jumping-hour correcting wheel driven by Click 1 stem") ) ]
+    , color = 0x00E4C368
+    , pivotX = wx
+    , pivotY = wy
+    }
+
+
+dualTimeWheel2Part : Part
+dualTimeWheel2Part =
+    let
+        ( wx, wy ) =
+            ( 0.6, -2.0 )
+
+        wheel =
+            Transform
+                { x = wx
+                , y = wy
+                , z = 0
+                , rz = 0.22
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 22 10 1.385, holes = [], zMin = 0.24, height = 0.14 })
+                            [ Cylinder { x = 0, y = 0, zMin = 0.2, radius = 0.34, height = 0.22, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.22, radius = 0.42, height = 0.18, bore = 0.24 })
+                        ]
+                }
+    in
+    { id = "a710-dual-time-2"
+    , reference = "087-178"
+    , name = "Dual-time correcting wheel (2)"
+    , catalogueStep = 18
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-dt2-axis" ( wx, wy, 0.24 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Documented 22.0 (ServiceManual 5 "2nd intermediate jumping-hour correcting wheel") ) ]
+    , color = 0x00DFBA58
+    , pivotX = wx
+    , pivotY = wy
+    }
+
+
+dualTimeWheel3Part : Part
+dualTimeWheel3Part =
+    let
+        ( wx, wy ) =
+            ( -1.9, -0.8 )
+
+        wheel =
+            Transform
+                { x = wx
+                , y = wy
+                , z = 0
+                , rz = 0.08
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 22 10 1.385, holes = [], zMin = 0.24, height = 0.14 })
+                            [ Cylinder { x = 0, y = 0, zMin = 0.2, radius = 0.34, height = 0.22, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.22, radius = 0.42, height = 0.18, bore = 0.24 })
+                        ]
+                }
+    in
+    { id = "a710-dual-time-3"
+    , reference = "087-179"
+    , name = "Dual-time correcting wheel (3)"
+    , catalogueStep = 19
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-dt3-axis" ( wx, wy, 0.24 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Documented 22.0 (ServiceManual 5 "3rd jumping-hour correcting wheel engaging hour wheel") ) ]
+    , color = 0x00D8B454
+    , pivotX = wx
+    , pivotY = wy
+    }
+
+
+dualTimePlatePart : Part
+dualTimePlatePart =
+    let
+        -- Contoured curved retaining bridge sitting cleanly below the 3 wheels (z = 0.10..0.19)
+        -- with pivot bores and central hour-wheel clearance cutout (zero overlap!)
+        bridge =
+            Cut
+                (Fuse
+                    [ Prism { outline = capsuleOutline ( 3.1, -0.8 ) ( 0.6, -2.0 ) 0.92, holes = [], zMin = 0.1, height = 0.09 }
+                    , Prism { outline = capsuleOutline ( 0.6, -2.0 ) ( -1.9, -0.8 ) 0.92, holes = [], zMin = 0.1, height = 0.09 }
+                    , Cylinder { x = 3.1, y = -0.8, zMin = 0.1, radius = 1.02, height = 0.09, bore = 0 }
+                    , Cylinder { x = 0.6, y = -2.0, zMin = 0.1, radius = 1.02, height = 0.09, bore = 0 }
+                    , Cylinder { x = -1.9, y = -0.8, zMin = 0.1, radius = 1.02, height = 0.09, bore = 0 }
+                    , Prism { outline = capsuleOutline ( 3.1, -0.8 ) ( 4.7, -0.4 ) 0.68, holes = [], zMin = 0.1, height = 0.09 }
+                    , Prism { outline = capsuleOutline ( -1.9, -0.8 ) ( -3.5, -0.5 ) 0.68, holes = [], zMin = 0.1, height = 0.09 }
+                    ]
+                )
+                [ -- Pivot guide bores for the 3 dual-time corrector wheels
+                  Cylinder { x = 3.1, y = -0.8, zMin = 0.06, radius = 0.28, height = 0.18, bore = 0 }
+                , Cylinder { x = 0.6, y = -2.0, zMin = 0.06, radius = 0.28, height = 0.18, bore = 0 }
+                , Cylinder { x = -1.9, y = -0.8, zMin = 0.06, radius = 0.28, height = 0.18, bore = 0 }
+                , -- Mounting screw bores at both ends
+                  Cylinder { x = 4.7, y = -0.4, zMin = 0.06, radius = 0.34, height = 0.18, bore = 0 }
+                , Cylinder { x = -3.5, y = -0.5, zMin = 0.06, radius = 0.34, height = 0.18, bore = 0 }
+                , -- Clearance relief for central hour wheel hub
+                  Cylinder { x = 0, y = 0, zMin = 0.06, radius = 1.72, height = 0.18, bore = 0 }
+                ]
+    in
+    { id = "a710-dual-time-plate"
+    , reference = "713-116"
+    , name = "Lower plate for dual-time correcting train"
+    , catalogueStep = 20
+    , material = NickelSilver
+    , solid = bridge
+    , datums = [ Plane "a710-lower-plate" 0.1 ]
+    , dimensions = [ ( "Dual-time retention", Documented 3.0 (ServiceManual 5 "Contoured retaining plate for 087-172/178/179 corrector wheels") ) ]
+    , color = 0x00C2C8D1
+    , pivotX = 0.6
+    , pivotY = -1.2
+    }
+
+
+interMinuteWheelPart : Part
+interMinuteWheelPart =
+    let
+        ( ix, iy ) =
+            ( 2.2, -2.8 )
+
+        wheel =
+            Transform
+                { x = ix
+                , y = iy
+                , z = 0
+                , rz = 0.15
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 24 10 1.48, holes = [], zMin = 1.28, height = 0.16 })
+                            [ Cylinder { x = 0, y = 0, zMin = 1.24, radius = 0.32, height = 0.24, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.26, radius = 0.4, height = 0.2, bore = 0.22 })
+                        ]
+                }
+    in
+    { id = "a710-inter-minute"
+    , reference = "087-167"
+    , name = "Intermediate minute wheel"
+    , catalogueStep = 21
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-inter-min-axis" ( ix, iy, 1.28 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 24.0 "Couples cannon pinion driving wheel to minute wheel" ) ]
+    , color = 0x00DFBA58
+    , pivotX = ix
+    , pivotY = iy
+    }
+
+
+settingWheelPart : Part
+settingWheelPart =
+    let
+        ( sx, sy ) =
+            ( 7.5, -0.6 )
+
+        wheel =
+            Transform
+                { x = sx
+                , y = sy
+                , z = 0
+                , rz = 0.12
+                , solid =
+                    Fuse
+                        [ Cut
+                            (Prism { outline = Cycloid.cadOutline 20 10 1.02, holes = [], zMin = 1.28, height = 0.16 })
+                            [ Cylinder { x = 0, y = 0, zMin = 1.24, radius = 0.28, height = 0.24, bore = 0 } ]
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.26, radius = 0.36, height = 0.2, bore = 0.2 })
+                        ]
+                }
+    in
+    { id = "a710-setting-wheel"
+    , reference = "076-57"
+    , name = "Setting wheel"
+    , catalogueStep = 22
+    , material = Brass
+    , solid = wheel
+    , datums = [ Axis "a710-setting-wheel-axis" ( sx, sy, 1.28 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 20.0 "Couples clutch wheel to minute wheel in Click 2 time set" ) ]
+    , color = 0x00C49A3E
+    , pivotX = sx
+    , pivotY = sy
+    }
+
+
+minuteWheelPart : Part
+minuteWheelPart =
     let
         ( mx, my ) =
             minXY
 
-        minWheel =
+        wheel =
             Transform
                 { x = mx
                 , y = my
                 , z = 0
                 , rz = 0
                 , solid =
-                    Cut
-                        (Prism { outline = Cycloid.cadOutline 36 12 1.9, holes = [], zMin = 1.28, height = 0.16 })
-                        [ Cylinder { x = 0, y = 0, zMin = 1.24, radius = 0.38, height = 0.24, bore = 0 } ]
+                    Fuse
+                        [ spokedWheelSolid 36 1.9 1.46 0.64 4 1.28 0.16
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.24, radius = 0.44, height = 0.26, bore = 0.22 })
+                        ]
                 }
-
-        interMin =
-            Cylinder { x = mx - 2.9, y = my - 1.6, zMin = 1.28, radius = 1.25, height = 0.16, bore = 0.3 }
-
-        setWheel =
-            Cylinder { x = mx + 2.8, y = my + 0.9, zMin = 1.28, radius = 1.15, height = 0.16, bore = 0.3 }
     in
-    { id = "a710-minute-train"
-    , reference = "072-124 / 087-167 / 076-57"
-    , name = "Minute wheel, intermediate minute & setting wheel"
+    { id = "a710-minute-wheel"
+    , reference = "072-124"
+    , name = "Minute wheel"
     , catalogueStep = 23
     , material = Brass
-    , solid = Fuse [ minWheel, interMin, setWheel ]
+    , solid = wheel
     , datums = [ Axis "a710-minute-axis" ( mx, my, 1.28 ) ( 0, 0, 1 ) ]
-    , dimensions = [ ( "Motion train", Documented 3.0 (ServiceManual 3 "Minute, intermediate minute, and setting wheels") ) ]
-    , color = 0x00DFC272
+    , dimensions = [ ( "Motion train", Documented 36.0 (ServiceManual 3 "072-124 minute wheel meshing setting & intermediate minute wheels") ) ]
+    , color = 0x00E4C776
     , pivotX = mx
     , pivotY = my
     }
@@ -575,25 +836,43 @@ cannonPinionPart =
         body =
             Fuse
                 [ Cylinder { x = 0, y = 0, zMin = 0.18, radius = 0.65, height = 1.48, bore = 0.32 }
-                , Paint 0x00DFC272 (Cylinder { x = 0, y = 0, zMin = 1.32, radius = 2.05, height = 0.16, bore = 0.62 })
-                , Paint 0x00C4C9D2
-                    (Prism
-                        { outline = [ ( -1.8, -0.7 ), ( 2.6, -0.7 ), ( 2.6, 0.7 ), ( -1.8, 0.7 ) ]
-                        , holes = []
-                        , zMin = 1.54
-                        , height = 0.12
-                        }
-                    )
+                , Paint 0x00DFC272 (spokedWheelSolid 36 2.05 1.56 0.72 5 1.32 0.16)
                 ]
     in
     { id = "a710-cannon-pinion"
-    , reference = "028-276 / 711-188"
-    , name = "Cannon pinion with driving wheel & center wheel cock"
+    , reference = "028-276"
+    , name = "Cannon pinion with driving wheel"
     , catalogueStep = 24
     , material = HardenedSteel
     , solid = body
     , datums = [ Axis "a710-center-axis" ( 0, 0, 0.18 ) ( 0, 0, 1 ) ]
     , dimensions = [ ( "Friction clutch", Documented 1.0 (ServiceManual 3 "Integrated slip clutch for hand setting") ) ]
+    , color = 0x00C8CED6
+    , pivotX = 0
+    , pivotY = 0
+    }
+
+
+centerCockPart : Part
+centerCockPart =
+    let
+        bridge =
+            Cut
+                (Fuse
+                    [ Prism { outline = capsuleOutline ( -2.7, 0.25 ) ( 2.8, 0.35 ) 0.76, holes = [], zMin = 1.56, height = 0.14 }
+                    , Cylinder { x = 0, y = 0, zMin = 1.56, radius = 1.08, height = 0.14, bore = 0 }
+                    ]
+                )
+                [ Cylinder { x = 0, y = 0, zMin = 1.52, radius = 0.68, height = 0.22, bore = 0 } ]
+    in
+    { id = "a710-center-cock"
+    , reference = "711-188"
+    , name = "Center wheel cock"
+    , catalogueStep = 25
+    , material = NickelSilver
+    , solid = Fuse [ bridge, screwSolid ( -2.6, 0.25 ) 1.7 0.42 0.08, screwSolid ( 2.7, 0.35 ) 1.7 0.42 0.08 ]
+    , datums = [ Axis "a710-center-cock-axis" ( 0, 0, 1.56 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Retention", Documented 2.0 (ServiceManual 3 "Contoured bridge retaining cannon pinion 028-276") ) ]
     , color = 0x00C8CED6
     , pivotX = 0
     , pivotY = 0
@@ -866,8 +1145,8 @@ trainBridgePart =
     }
 
 
-stemClutchPart : Part
-stemClutchPart =
+stemPart : Part
+stemPart =
     let
         stem =
             Prism { outline = roundedRectOutline 5.3 -0.28 13.5 0.28 0.18, holes = [], zMin = 0.86, height = 0.34 }
@@ -879,78 +1158,127 @@ stemClutchPart =
                     , Prism { outline = roundedRectOutline 13.0 -0.72 13.5 0.72 0.18, holes = [], zMin = 0.68, height = 0.68 }
                     ]
                 )
-
-        clutch =
-            Paint 0x00A8B0BC
-                (Fuse
-                    [ Prism { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22, holes = [], zMin = 0.78, height = 0.5 }
-                    , Prism { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12, holes = [], zMin = 0.74, height = 0.58 }
-                    ]
-                )
     in
-    { id = "a710-stem-clutch"
-    , reference = "065-491 / 064-97"
-    , name = "Setting stem (0.7Ø) & clutch wheel"
+    { id = "a710-stem"
+    , reference = "065-491"
+    , name = "Setting stem (0.7Ø) & crown"
     , catalogueStep = 55
     , material = HardenedSteel
-    , solid = Fuse [ stem, crownHead, clutch ]
+    , solid = Fuse [ stem, crownHead ]
     , datums = [ Axis "a710-stem-axis" ( 5.4, 0, 1.03 ) ( 1, 0, 0 ) ]
     , dimensions = [ ( "Stem diameter", Documented 0.7 (ServiceManual 3 "065-491 setting stem 0.7Ø") ) ]
     , color = 0x00B8C0CC
-    , pivotX = 8.4
+    , pivotX = 9.4
     , pivotY = 0
     }
 
 
-keylessLeversPart : Part
-keylessLeversPart =
+clutchWheelPart : Part
+clutchWheelPart =
     let
-        settingLever =
+        clutch =
+            Fuse
+                [ Prism { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22, holes = [], zMin = 0.78, height = 0.5 }
+                , Prism { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12, holes = [], zMin = 0.74, height = 0.58 }
+                ]
+    in
+    { id = "a710-clutch-wheel"
+    , reference = "064-97"
+    , name = "Clutch wheel"
+    , catalogueStep = 56
+    , material = HardenedSteel
+    , solid = clutch
+    , datums = [ Axis "a710-clutch-axis" ( 7.5, 0, 1.03 ) ( 1, 0, 0 ) ]
+    , dimensions = [ ( "Drive", Documented 1.0 (ServiceManual 3 "Sliding square-bore clutch engaging setting & dual-time wheels") ) ]
+    , color = 0x00A8B0BC
+    , pivotX = 7.55
+    , pivotY = 0
+    }
+
+
+settingLeverPart : Part
+settingLeverPart =
+    let
+        lever =
             Fuse
                 [ Prism { outline = capsuleOutline ( 7.2, -0.85 ) ( 10.3, -0.8 ) 0.44, holes = [], zMin = 1.28, height = 0.16 }
                 , Cylinder { x = 8.9, y = -1.25, zMin = 1.28, radius = 0.58, height = 0.16, bore = 0.22 }
                 ]
+    in
+    { id = "a710-setting-lever"
+    , reference = "067-193"
+    , name = "Setting lever"
+    , catalogueStep = 53
+    , material = HardenedSteel
+    , solid = lever
+    , datums = [ Plane "a710-keyless-plane" 1.28 ]
+    , dimensions = [ ( "Positions", Documented 3.0 (PublishedSpec "Run / Click 1 Jumping Hour / Click 2 Time Set & Hack") ) ]
+    , color = 0x00AEB6C4
+    , pivotX = 8.9
+    , pivotY = -1.0
+    }
 
+
+yokePart : Part
+yokePart =
+    let
         yoke =
             Fuse
                 [ Prism { outline = capsuleOutline ( 5.6, -2.5 ) ( 8.3, -2.95 ) 0.4, holes = [], zMin = 1.28, height = 0.16 }
                 , Prism { outline = capsuleOutline ( 5.6, -2.5 ) ( 7.3, -1.2 ) 0.26, holes = [], zMin = 1.28, height = 0.16 }
                 ]
     in
-    { id = "a710-keyless-levers"
-    , reference = "067-193 / 071-134"
-    , name = "Setting lever & yoke"
-    , catalogueStep = 53
+    { id = "a710-yoke"
+    , reference = "071-134"
+    , name = "Yoke"
+    , catalogueStep = 52
     , material = HardenedSteel
-    , solid = Fuse [ settingLever, yoke ]
-    , datums = [ Plane "a710-keyless-plane" 1.28 ]
-    , dimensions = [ ( "Positions", Documented 3.0 (PublishedSpec "Run / Click 1 Jumping Hour / Click 2 Time Set & Hack") ) ]
-    , color = 0x00AEB6C4
-    , pivotX = 8.2
-    , pivotY = -1.6
+    , solid = yoke
+    , datums = [ Plane "a710-yoke-plane" 1.28 ]
+    , dimensions = [ ( "Action", Documented 1.0 (ServiceManual 3 "Shifts 064-97 clutch wheel along stem square") ) ]
+    , color = 0x009AA4B2
+    , pivotX = 7.0
+    , pivotY = -2.2
     }
 
 
-keylessSpringsPart : Part
-keylessSpringsPart =
+settingLeverSpringPart : Part
+settingLeverSpringPart =
     let
         spring =
             Prism { outline = capsuleOutline ( 6.1, -2.9 ) ( 9.8, -1.8 ) 0.82, holes = [], zMin = 1.48, height = 0.12 }
-
-        guard =
-            Prism { outline = capsuleOutline ( 6.8, 1.35 ) ( 8.8, 1.35 ) 0.48, holes = [], zMin = 1.48, height = 0.12 }
     in
-    { id = "a710-keyless-springs"
-    , reference = "077-133 / 922-171 / 212-231 / 212-229"
-    , name = "Setting lever spring, clutch guard & stem spacer"
+    { id = "a710-setting-lever-spring"
+    , reference = "077-133 / 922-171"
+    , name = "Setting lever spring & screw"
     , catalogueStep = 51
     , material = HardenedSteel
-    , solid = Fuse [ spring, guard, screwSolid ( 9.4, -2.6 ) 1.6 0.45 0.08 ]
+    , solid = Fuse [ spring, screwSolid ( 9.4, -2.6 ) 1.6 0.45 0.08 ]
     , datums = [ Plane "a710-spring-top" 1.68 ]
-    , dimensions = [ ( "Retention", Documented 1.0 (ServiceManual 3 "077-133 setting lever spring + 212-231 clutch wheel guard") ) ]
+    , dimensions = [ ( "Retention", Documented 1.0 (ServiceManual 3 "077-133 setting lever detent spring") ) ]
     , color = 0x00C0C6D0
     , pivotX = 8.0
     , pivotY = -2.4
+    }
+
+
+clutchGuardPart : Part
+clutchGuardPart =
+    let
+        guard =
+            Prism { outline = capsuleOutline ( 6.8, 1.35 ) ( 8.8, 1.35 ) 0.48, holes = [], zMin = 1.48, height = 0.12 }
+    in
+    { id = "a710-clutch-guard"
+    , reference = "212-231 / 212-229"
+    , name = "Clutch wheel guard & stem spacer"
+    , catalogueStep = 50
+    , material = HardenedSteel
+    , solid = guard
+    , datums = [ Plane "a710-guard-plane" 1.48 ]
+    , dimensions = [ ( "Retention", Documented 1.0 (ServiceManual 3 "212-231 clutch wheel guard & 212-229 stem spacer") ) ]
+    , color = 0x00B4BCC8
+    , pivotX = 7.8
+    , pivotY = 1.35
     }
 
 
@@ -1170,12 +1498,21 @@ allParts =
     , dialFeetPart
     , solarCellPart
     , dateGuardPart
+    , dateJumperPart
     , dateDialPart
+    , dialWashersPart
     , hourWheelPart
-    , calendarWheelsPart
-    , dualTimePart
-    , minuteTrainPart
+    , dateDrivingWheelPart
+    , interDateWheelPart
+    , dualTimeWheel1Part
+    , dualTimeWheel2Part
+    , dualTimeWheel3Part
+    , dualTimePlatePart
+    , interMinuteWheelPart
+    , settingWheelPart
+    , minuteWheelPart
     , cannonPinionPart
+    , centerCockPart
     , statorPart
     , coilUnitPart
     , rotorPart
@@ -1183,9 +1520,12 @@ allParts =
     , fourthWheelPart
     , thirdWheelPart
     , trainBridgePart
-    , stemClutchPart
-    , keylessLeversPart
-    , keylessSpringsPart
+    , stemPart
+    , clutchWheelPart
+    , settingLeverPart
+    , yokePart
+    , settingLeverSpringPart
+    , clutchGuardPart
     , plateSupporterPart
     , circuitUnitPart
     , circuitSupporterPart
@@ -1199,6 +1539,7 @@ rules =
     , { partA = "a710-circuit-unit", partB = "a710-train-bridge", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "279-B14 circuit board clears 701-C30 train wheel bridge" }
     , { partA = "a710-train-bridge", partB = "a710-fourth", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "701-C30 train bridge clears 023-317 fourth wheel rim" }
     , { partA = "a710-solar-cell", partB = "a710-date-guard", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "310 solar cell clears 293-107 date dial guard" }
+    , { partA = "a710-dual-time-plate", partB = "a710-dual-time-2", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "713-116 lower plate clears 087-178 dual-time wheel (2) face" }
     ]
 
 
@@ -1234,12 +1575,21 @@ catalogue =
     , Catalogue.Entry 2 830 555 "dial" "" "Translucent Eco-Drive dial"
     , Catalogue.Entry 3 830 610 "solar" "310 / 107-961 / 902-248" "Solar cell, stud pin & contact springs"
     , Catalogue.Entry 8 830 675 "calendar" "293-107 / 929-46" "Date dial guard & screws (3)"
-    , Catalogue.Entry 12 830 740 "calendar" "108 / 109-63" "Date dial & date jumper"
-    , Catalogue.Entry 14 121 900 "calendar" "075-468 / 078-42 / 078-04" "Hour wheel & dial washers (1 & 2)"
-    , Catalogue.Entry 15 121 960 "calendar" "100-57 / 103-114" "Intermediate & date dial driving wheels"
-    , Catalogue.Entry 16 121 1020 "calendar" "087-172 / 178 / 179 · 713-116" "Dual-time correcting wheels (1–3) & lower plate"
-    , Catalogue.Entry 23 120 1380 "stem" "072-124 / 087-167 / 076-57" "Minute, intermediate minute & setting wheels"
-    , Catalogue.Entry 24 120 1440 "stem" "028-276 / 711-188" "Cannon pinion with driving wheel & center cock"
+    , Catalogue.Entry 11 830 720 "calendar" "109-63" "Date jumper"
+    , Catalogue.Entry 12 830 740 "calendar" "108" "Date dial (1–31 ring)"
+    , Catalogue.Entry 13 121 880 "calendar" "078-42 / 078-04" "Dial washers (1 & 2)"
+    , Catalogue.Entry 14 121 900 "calendar" "075-468" "Hour wheel"
+    , Catalogue.Entry 15 121 960 "calendar" "103-114" "Date dial driving wheel"
+    , Catalogue.Entry 16 121 990 "calendar" "100-57" "Intermediate date wheel"
+    , Catalogue.Entry 17 121 1020 "calendar" "087-172" "Dual-time correcting wheel (1)"
+    , Catalogue.Entry 18 121 1050 "calendar" "087-178" "Dual-time correcting wheel (2)"
+    , Catalogue.Entry 19 121 1080 "calendar" "087-179" "Dual-time correcting wheel (3)"
+    , Catalogue.Entry 20 121 1110 "calendar" "713-116" "Lower plate for dual-time train"
+    , Catalogue.Entry 21 120 1320 "stem" "087-167" "Intermediate minute wheel"
+    , Catalogue.Entry 22 120 1350 "stem" "076-57" "Setting wheel"
+    , Catalogue.Entry 23 120 1380 "stem" "072-124" "Minute wheel"
+    , Catalogue.Entry 24 120 1440 "stem" "028-276" "Cannon pinion with driving wheel"
+    , Catalogue.Entry 25 120 1470 "stem" "711-188" "Center wheel cock"
     , Catalogue.Entry 26 833 500 "power" "295-40 (295-56) / 233-479" "Secondary battery MT920 & battery insulator"
     , Catalogue.Entry 27 833 560 "electronics" "720-390 / 929-56" "Supporter for electronic circuit & 5 screws"
     , Catalogue.Entry 28 833 620 "electronics" "279-B14" "Unit of electronic circuit (PCB, 32 kHz crystal & IC)"
@@ -1251,15 +1601,18 @@ catalogue =
     , Catalogue.Entry 43 833 880 "train" "023-317" "Fourth wheel and pinion (center seconds)"
     , Catalogue.Entry 45 833 950 "train" "017-153" "Third wheel and pinion"
     , Catalogue.Entry 46 833 1020 "train" "084-72" "Fifth wheel and pinion"
-    , Catalogue.Entry 51 834 970 "stem" "077-133 / 212-231 / 212-229" "Setting lever spring, clutch guard & stem spacer"
-    , Catalogue.Entry 53 836 1040 "stem" "067-193 / 071-134" "Setting lever & yoke"
-    , Catalogue.Entry 55 840 1200 "stem" "065-491 / 064-97" "Setting stem (0.7Ø) & clutch wheel"
+    , Catalogue.Entry 50 834 940 "stem" "212-231 / 212-229" "Clutch wheel guard & stem spacer"
+    , Catalogue.Entry 51 834 970 "stem" "077-133 / 922-171" "Setting lever spring & screw"
+    , Catalogue.Entry 52 836 1010 "stem" "071-134" "Yoke"
+    , Catalogue.Entry 53 836 1040 "stem" "067-193" "Setting lever"
+    , Catalogue.Entry 55 840 1200 "stem" "065-491" "Setting stem (0.7Ø) & crown"
+    , Catalogue.Entry 56 840 1230 "stem" "064-97" "Clutch wheel"
     ]
 
 
 pigment : Int -> Int
 pigment n =
-    if List.member n [ 1, 8, 27, 29, 38, 51 ] then
+    if List.member n [ 1, 8, 11, 20, 25, 27, 29, 38, 50, 51, 52, 53 ] then
         0x00797D84
 
     else if List.member n [ 3, 28 ] then
@@ -1274,10 +1627,10 @@ pigment n =
     else if List.member n [ 34, 35 ] then
         0x00529EE3
 
-    else if List.member n [ 43, 45, 46, 23, 24 ] then
+    else if List.member n [ 43, 45, 46, 21, 22, 23, 24, 17, 18, 19 ] then
         0x00E6BB4F
 
-    else if List.member n [ 12, 14, 15, 16 ] then
+    else if List.member n [ 12, 13, 14, 15, 16 ] then
         0x0097BD54
 
     else
@@ -1318,23 +1671,50 @@ layers =
                 8 ->
                     -4.3
 
+                11 ->
+                    -3.95
+
                 12 ->
-                    -3.8
+                    -3.7
+
+                13 ->
+                    -3.5
 
                 14 ->
-                    -3.3
+                    -3.25
 
                 15 ->
-                    -2.9
+                    -2.95
 
                 16 ->
-                    -2.5
+                    -2.75
+
+                20 ->
+                    -2.55
+
+                17 ->
+                    -2.35
+
+                18 ->
+                    -2.25
+
+                19 ->
+                    -2.15
+
+                21 ->
+                    -1.9
+
+                22 ->
+                    -1.85
 
                 23 ->
-                    -1.8
+                    -1.75
 
                 24 ->
-                    -1.5
+                    -1.55
+
+                25 ->
+                    -1.35
 
                 26 ->
                     3.8
@@ -1369,14 +1749,23 @@ layers =
                 46 ->
                     0.5
 
+                50 ->
+                    -0.25
+
                 51 ->
-                    -0.3
+                    -0.4
+
+                52 ->
+                    -0.65
 
                 53 ->
-                    -0.7
+                    -0.8
 
                 55 ->
                     -1.0
+
+                56 ->
+                    -1.05
 
                 _ ->
                     0.0
@@ -1490,8 +1879,8 @@ lubricationPoints =
       , label = "Dual-time correcting wheel posts (087-172/178/179)"
       , oil = Light9010
       , side = DialSide
-      , cadStep = 16
-      , position = Point3D 0.6 -1.0 0.22
+      , cadStep = 18
+      , position = Point3D 0.6 -2.0 0.24
       , quantity = "Micro-drop on wheel posts only"
       , note = "Ensures crisp jumping-hour advance without skipping date engagement."
       }
@@ -1500,7 +1889,7 @@ lubricationPoints =
       , oil = Light9010
       , side = DialSide
       , cadStep = 15
-      , position = Point3D dx dy 0.04
+      , position = Point3D dx dy 0.06
       , quantity = "Small drop on mainplate axles"
       , note = "Lightly oil axles only; never oil plastic gear teeth."
       }
@@ -1508,8 +1897,8 @@ lubricationPoints =
       , label = "Date jumper nose & sliding contact (109-63)"
       , oil = Grease9504
       , side = DialSide
-      , cadStep = 12
-      , position = Point3D 0 8.5 0.02
+      , cadStep = 11
+      , position = Point3D 3.5 8.1 0.02
       , quantity = "Micro-trace of 9504 on jumper nose"
       , note = "Reduces date-jump torque peak at midnight so the quartz stepping motor never stalls."
       }
@@ -1731,18 +2120,18 @@ disassemblySteps =
       , phaseIndex = 4
       , title = "Remove date dial & date jumper"
       , side = DialSide
-      , activeCadSteps = [ 12 ]
+      , activeCadSteps = [ 12, 11 ]
       , partCodes = "108 · 109-63"
       , instructions = "Lift printed date dial (108) straight out (keep out of ultrasonic solvent!), then control and lift date jumper (109-63)."
       , cautionNote = Just "SPRING RISK: Control date jumper (109-63) with pegwood while lifting."
-      , beacons = [ Beacon "a710-dis-jumper" "Control date jumper 109-63" SpringLaunch DialSide 12 (Point3D 0 8.5 0.02) "Hold jumper tail down before lifting." ]
+      , beacons = [ Beacon "a710-dis-jumper" "Control date jumper 109-63" SpringLaunch DialSide 11 (Point3D 3.5 8.1 0.02) "Hold jumper tail down before lifting." ]
       , action = NoAction
       }
     , { id = 13
       , phaseIndex = 4
       , title = "Remove dial washers, hour wheel & calendar drive wheels"
       , side = DialSide
-      , activeCadSteps = [ 14, 15 ]
+      , activeCadSteps = [ 13, 14, 15, 16 ]
       , partCodes = "078-42 · 078-04 · 075-468 · 100-57 · 103-114"
       , instructions = "Lift dial washers (078-42, 078-04) and hour wheel (075-468), then lift intermediate date wheel (100-57) and date dial driving wheel (103-114)."
       , cautionNote = Nothing
@@ -1753,7 +2142,7 @@ disassemblySteps =
       , phaseIndex = 4
       , title = "Remove lower plate & dual-time correcting wheels (1–3)"
       , side = DialSide
-      , activeCadSteps = [ 16 ]
+      , activeCadSteps = [ 20, 17, 18, 19 ]
       , partCodes = "713-116 · 087-172 · 087-178 · 087-179"
       , instructions = "Lift lower plate (713-116) and remove the three dual-time jumping-hour correcting wheels (087-172, 087-178, 087-179), noting their order and orientation."
       , cautionNote = Nothing
@@ -1766,7 +2155,7 @@ disassemblySteps =
       , phaseIndex = 5
       , title = "Remove center wheel cock, cannon pinion & minute train"
       , side = TrainSide
-      , activeCadSteps = [ 24, 23 ]
+      , activeCadSteps = [ 25, 24, 23, 21, 22 ]
       , partCodes = "711-188 · 028-276 · 072-124 · 087-167 · 076-57"
       , instructions = "Flip train-side up, lift center wheel cock (711-188) and cannon pinion with driving wheel (028-276), then lift minute wheel (072-124), intermediate minute wheel (087-167), and setting wheel (076-57)."
       , cautionNote = Nothing
@@ -1777,7 +2166,7 @@ disassemblySteps =
       , phaseIndex = 5
       , title = "Remove setting lever spring, clutch guard & stem spacer"
       , side = TrainSide
-      , activeCadSteps = [ 51 ]
+      , activeCadSteps = [ 51, 50 ]
       , partCodes = "922-171 · 077-133 · 212-231 · 212-229"
       , instructions = "Cover setting lever spring (077-133) with pegwood while unscrewing 922-171, then lift spring, clutch wheel guard (212-231), and stem spacer (212-229)."
       , cautionNote = Just "SPRING RISK: 077-133 setting lever spring is under tension—pin with pegwood before loosening screw."
@@ -1788,7 +2177,7 @@ disassemblySteps =
       , phaseIndex = 5
       , title = "Remove setting lever, yoke, stem & clutch wheel"
       , side = TrainSide
-      , activeCadSteps = [ 53, 55 ]
+      , activeCadSteps = [ 53, 52, 55, 56 ]
       , partCodes = "067-193 · 071-134 · 065-491 · 064-97"
       , instructions = "Lift setting lever (067-193) and yoke (071-134), then slide out 0.7Ø setting stem (065-491) and catch clutch wheel (064-97)."
       , cautionNote = Nothing
@@ -1813,7 +2202,7 @@ disassemblySteps =
 
 
 -- =============================================================================
--- CITIZEN A710G REASSEMBLY CHECKLIST (6 PHASES · 19 STEPS)
+-- CITIZEN A710G REASSEMBLY CHECKLIST (6 PHASES · 16 STEPS)
 -- =============================================================================
 
 
@@ -1846,7 +2235,7 @@ reassemblySteps =
       , phaseIndex = 1
       , title = "Grease & fit setting stem and clutch wheel"
       , side = TrainSide
-      , activeCadSteps = [ 55 ]
+      , activeCadSteps = [ 55, 56 ]
       , partCodes = "065-491 · 064-97"
       , instructions = "Apply a light film of Moebius 9504 to stem square and detent groove (065-491), slide through clutch wheel (064-97), and seat in main plate."
       , spotIds = [ "a710-stem-square" ]
@@ -1857,7 +2246,7 @@ reassemblySteps =
       , phaseIndex = 1
       , title = "Grease & seat setting lever, yoke & springs"
       , side = TrainSide
-      , activeCadSteps = [ 53, 51 ]
+      , activeCadSteps = [ 52, 53, 50, 51 ]
       , partCodes = "067-193 · 071-134 · 077-133 · 212-231 · 212-229"
       , instructions = "Apply tiny dabs of 9504 to setting lever cam & yoke tips, seat 067-193 and 071-134, then secure clutch guard (212-231), stem spacer (212-229), and setting lever spring (077-133) with screw 922-171."
       , spotIds = [ "a710-keyless-cam" ]
@@ -1870,7 +2259,7 @@ reassemblySteps =
       , phaseIndex = 2
       , title = "Oil posts & seat minute train, cannon pinion & center cock"
       , side = TrainSide
-      , activeCadSteps = [ 23, 24 ]
+      , activeCadSteps = [ 21, 22, 23, 24, 25 ]
       , partCodes = "072-124 · 087-167 · 076-57 · 028-276 · 711-188"
       , instructions = "Place micro-drops of 9010 on minute/setting posts and thin HP-1300 film on cannon pinion post. Seat minute wheel (072-124), intermediate minute wheel (087-167), setting wheel (076-57), cannon pinion (028-276), and center cock (711-188)."
       , spotIds = [ "a710-minute-posts", "a710-cannon-post" ]
@@ -1953,7 +2342,7 @@ reassemblySteps =
       , phaseIndex = 5
       , title = "Oil posts & seat dual-time correcting wheels & lower plate"
       , side = DialSide
-      , activeCadSteps = [ 16 ]
+      , activeCadSteps = [ 17, 18, 19, 20 ]
       , partCodes = "087-172 · 087-178 · 087-179 · 713-116"
       , instructions = "Flip movement dial-side up. Apply micro-drops of 9010 to the three dual-time posts, seat correcting wheels (1), (2), and (3), and fit lower plate (713-116)."
       , spotIds = [ "a710-dual-time-posts" ]
@@ -1964,7 +2353,7 @@ reassemblySteps =
       , phaseIndex = 5
       , title = "Oil posts & seat date driving wheels, hour wheel & washers"
       , side = DialSide
-      , activeCadSteps = [ 15, 14 ]
+      , activeCadSteps = [ 16, 15, 14, 13 ]
       , partCodes = "100-57 · 103-114 · 075-468 · 078-42 · 078-04"
       , instructions = "Apply 9010 to calendar axles, seat intermediate (100-57) and date driving wheel (103-114), then seat hour wheel (075-468) and dial washers (078-42, 078-04)."
       , spotIds = [ "a710-date-driver-post" ]
@@ -1975,7 +2364,7 @@ reassemblySteps =
       , phaseIndex = 5
       , title = "Oil jumper nose & install date dial + date dial guard"
       , side = DialSide
-      , activeCadSteps = [ 12, 8 ]
+      , activeCadSteps = [ 11, 12, 8 ]
       , partCodes = "109-63 · 108 · 293-107 · 929-46 (×3)"
       , instructions = "Apply a micro-trace of 9504 to date jumper (109-63) nose, seat printed date dial (108) completely dry, fasten date dial guard (293-107) with 3 screws (929-46), and test Click 1 jumping-hour date advance."
       , spotIds = [ "a710-date-jumper", "a710-dry-date-print" ]

@@ -5,6 +5,7 @@ module Exploded exposing
     , controls
     , frame
     , frameFor
+    , frameForWithHidden
     , initial
     , layout
     , layoutFor
@@ -549,6 +550,10 @@ screwTurn spec mode gap =
 
 
 frameFor spec v s =
+    frameForWithHidden spec [] v s
+
+
+frameForWithHidden spec hidden v s =
     let
         g =
             v.spread
@@ -729,7 +734,15 @@ frameFor spec v s =
                 1
             )
       )
-    , ( "hidden", E.list E.string [] )
+    , ( "hidden"
+      , E.list E.string
+            (if s.mode == Stack then
+                hidden
+
+             else
+                []
+            )
+      )
     , ( "screwTurn", E.float (screwTurn spec s.mode g) )
     , ( "diagram", E.bool s.diagram )
     , ( "shockRelease"

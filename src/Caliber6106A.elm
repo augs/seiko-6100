@@ -150,7 +150,7 @@ transmissionWheelPart =
     { id = "transmission-wheel"
     , reference = "505 611"
     , name = "Transmission wheel (automatic winding)"
-    , catalogueStep = 40
+    , catalogueStep = 39
     , material = HardenedSteel
     , solid = gearBody
     , datums = [ Axis "transmission-axis" ( ax, ay, 3.48 ) ( 0, 0, 1 ) ]
@@ -448,32 +448,34 @@ minuteWheelBridgePart =
             minXY
 
         bridge =
-            Prism
-                { outline =
-                    [ ( mx - 2.2, my - 1.1 )
-                    , ( mx + 2.4, my - 1.2 )
-                    , ( mx + 2.6, my + 1.4 )
-                    , ( mx - 1.8, my + 1.5 )
+            Cut
+                (Fuse
+                    [ Cylinder { x = mx, y = my, zMin = -0.06, radius = 1.65, height = 0.1, bore = 0 }
+                    , Cylinder { x = mx + 1.8, y = my + 0.8, zMin = -0.06, radius = 0.85, height = 0.1, bore = 0 }
+                    , Prism
+                        { outline =
+                            [ ( mx - 1.2, my - 0.9 )
+                            , ( mx + 2.1, my - 0.1 )
+                            , ( mx + 1.6, my + 1.5 )
+                            , ( mx - 1.3, my + 1.1 )
+                            ]
+                        , holes = []
+                        , zMin = -0.06
+                        , height = 0.1
+                        }
                     ]
-                , holes = []
-                , zMin = -0.06
-                , height = 0.1
-                }
-
-        settingWheel =
-            Paint 0x00D8BD74
-                (Cylinder { x = mx - 2.35, y = my - 1.45, zMin = 0.08, radius = 1.25, height = 0.14, bore = 0.35 })
+                )
+                [ Cylinder { x = mx, y = my, zMin = -0.1, radius = 0.42, height = 0.2, bore = 0 } ]
 
         body =
             Fuse
                 [ bridge
-                , settingWheel
                 , screwSolid ( mx + 1.8, my + 0.8 ) -0.1 0.45 0.08
                 ]
     in
     { id = "minute-wheel-bridge"
-    , reference = "387 611 / 281 611"
-    , name = "Minute wheel bridge & setting wheel"
+    , reference = "387 611"
+    , name = "Minute wheel bridge"
     , catalogueStep = 22
     , material = NickelSilver
     , solid = body
@@ -482,6 +484,50 @@ minuteWheelBridgePart =
     , color = 0x00C4C9D2
     , pivotX = mx
     , pivotY = my
+    }
+
+
+settingWheelPart : Part
+settingWheelPart =
+    let
+        ( mx, my ) =
+            minXY
+
+        sx =
+            mx - 2.35
+
+        sy =
+            my - 1.45
+
+        body =
+            Transform
+                { x = sx
+                , y = sy
+                , z = 0
+                , rz = 0
+                , solid =
+                    Cut
+                        (Prism
+                            { outline = Cycloid.cadOutline 20 10 1.25
+                            , holes = []
+                            , zMin = 0.08
+                            , height = 0.14
+                            }
+                        )
+                        [ Cylinder { x = 0, y = 0, zMin = 0.04, radius = 0.35, height = 0.22, bore = 0 } ]
+                }
+    in
+    { id = "setting-wheel-6106"
+    , reference = "281 611"
+    , name = "Setting wheel"
+    , catalogueStep = 21
+    , material = Brass
+    , solid = body
+    , datums = [ Axis "setting-wheel-6106-axis" ( sx, sy, 0.08 ) ( 0, 0, 1 ) ]
+    , dimensions = [ ( "Teeth", Inferred 20.0 "Couples clutch wheel to minute wheel 261 611 during time setting" ) ]
+    , color = 0x00D8BD74
+    , pivotX = sx
+    , pivotY = sy
     }
 
 
@@ -604,28 +650,43 @@ dateDialPart =
     let
         ring =
             Cylinder { x = 0, y = 0, zMin = 0.1, radius = 12.38, height = 0.14, bore = 9.15 }
-
-        jumper =
-            Paint 0x00ADB5C2
-                (Prism
-                    { outline = ringOutline 7.9 8.95 (degrees 62) (degrees 118) 20
-                    , holes = []
-                    , zMin = 0.1
-                    , height = 0.12
-                    }
-                )
     in
     { id = "date-dial"
-    , reference = "801 610 / 810 610"
-    , name = "Date dial (1–31 ring) & date jumper"
+    , reference = "801 610"
+    , name = "Date dial (1–31 ring)"
     , catalogueStep = 12
     , material = NickelSilver
-    , solid = Fuse [ ring, jumper ]
+    , solid = ring
     , datums = [ Plane "date-dial-face" 0.1 ]
     , dimensions = [ ( "Ring outer Ø", Documented 24.76 (ServiceManual 1 "Seats in main plate outer calendar channel") ) ]
     , color = 0x00EDEAE2
     , pivotX = 0
     , pivotY = 0
+    }
+
+
+dateJumperPart : Part
+dateJumperPart =
+    let
+        jumper =
+            Prism
+                { outline = ringOutline 7.9 8.95 (degrees 62) (degrees 118) 20
+                , holes = []
+                , zMin = 0.1
+                , height = 0.12
+                }
+    in
+    { id = "date-jumper-6106"
+    , reference = "810 610"
+    , name = "Date jumper"
+    , catalogueStep = 11
+    , material = HardenedSteel
+    , solid = jumper
+    , datums = [ Plane "date-jumper-6106-face" 0.1 ]
+    , dimensions = [ ( "Indexing", Documented 31.0 (ServiceManual 1 "Indexes 801 610 date dial") ) ]
+    , color = 0x00ADB5C2
+    , pivotX = 0
+    , pivotY = 8.4
     }
 
 
@@ -695,10 +756,12 @@ extraParts =
     , autoFrameworkPart
     , oscillatingWeightPart
     , secondSettingLeverPart
+    , settingWheelPart
     , minuteWheelBridgePart
     , dateCorrectorPart
     , intermediateDatePart
     , dateDrivingWheelPart
+    , dateJumperPart
     , dateDialPart
     , dateDialGuardPart
     , dayDiskStarPart
@@ -772,12 +835,14 @@ catalogue =
     , Catalogue.Entry 3 830 613 "dial" "884 611" "Holding ring for dial"
     , Catalogue.Entry 5 830 660 "calendar" "870 610 / 963 610" "Day star with dial disk & snap"
     , Catalogue.Entry 8 830 715 "calendar" "808 610 / 022 2760" "Date dial guard & screws (3)"
-    , Catalogue.Entry 12 830 780 "calendar" "801 610 / 810 610" "Date dial & date jumper"
+    , Catalogue.Entry 11 830 755 "calendar" "810 610" "Date jumper"
+    , Catalogue.Entry 12 830 780 "calendar" "801 610" "Date dial (1–31 ring)"
     , Catalogue.Entry 13 121 890 "calendar" "880 610 / 883 610" "Date corrector, spring & finger"
     , Catalogue.Entry 14 121 942 "stem" "271 611" "Hour wheel"
     , Catalogue.Entry 15 121 995 "calendar" "817 610" "Intermediate date wheel"
     , Catalogue.Entry 16 121 1048 "calendar" "802 610 / 868 610" "Date driving wheel & day finger"
-    , Catalogue.Entry 22 120 1350 "stem" "387 611 / 281 611" "Minute wheel bridge & setting wheel"
+    , Catalogue.Entry 21 120 1320 "stem" "281 611" "Setting wheel"
+    , Catalogue.Entry 22 120 1350 "stem" "387 611" "Minute wheel bridge"
     , Catalogue.Entry 23 120 1453 "stem" "261 611" "Minute wheel"
     , Catalogue.Entry 24 120 1403 "stem" "225 611" "Cannon pinion"
     , Catalogue.Entry 26 833 480 "automatic" "500 613 / 022 2773" "Oscillating weight & screws (2)"
@@ -793,7 +858,8 @@ catalogue =
     , Catalogue.Entry 36 833 666 "barrel" "285 611" "Ratchet wheel"
     , Catalogue.Entry 37 833 852 "bridges" "022 469" "Bridge screws (3)"
     , Catalogue.Entry 38 831 770 "bridges" "112 611" "Barrel and train-wheel bridge"
-    , Catalogue.Entry 40 833 700 "automatic" "831 611 / 505 611" "Pawl lever (Magic Lever) & transmission wheel"
+    , Catalogue.Entry 39 833 685 "automatic" "505 611" "Transmission wheel (automatic winding)"
+    , Catalogue.Entry 40 833 700 "automatic" "831 611" "Pawl lever (Magic Lever)"
     , Catalogue.Entry 41 833 740 "automatic" "839 610 / 022 252" "Holder for transmission wheel & pawl lever"
     , Catalogue.Entry 42 833 1196 "barrel" "381 611 / 022 471" "Click and click screw"
     , Catalogue.Entry 43 833 918 "train" "241 611" "Sweep second (fourth) wheel and pinion"
@@ -815,16 +881,16 @@ catalogue =
 
 pigment : Int -> Int
 pigment n =
-    if List.member n [ 1, 8, 26, 28, 30, 32, 35, 37, 41, 47, 50 ] then
+    if List.member n [ 1, 8, 11, 26, 28, 30, 32, 35, 37, 41, 47, 50 ] then
         0x00797D84
 
     else if List.member n [ 31, 5, 22, 51 ] then
         0x00C788CE
 
-    else if List.member n [ 46, 24, 13, 40, 52 ] then
+    else if List.member n [ 46, 24, 13, 39, 40, 52 ] then
         0x0056C1B4
 
-    else if List.member n [ 34, 23, 16, 53, 54 ] then
+    else if List.member n [ 34, 21, 23, 16, 53, 54 ] then
         0x00529EE3
 
     else if List.member n [ 44, 42, 15 ] then
@@ -877,6 +943,9 @@ layers =
                 8 ->
                     -4.65
 
+                11 ->
+                    -4.45
+
                 12 ->
                     -4.3
 
@@ -891,6 +960,9 @@ layers =
 
                 16 ->
                     -3.15
+
+                21 ->
+                    -2.7
 
                 22 ->
                     -2.85
@@ -939,6 +1011,9 @@ layers =
 
                 38 ->
                     1.082
+
+                39 ->
+                    2.7
 
                 40 ->
                     2.95
@@ -1222,7 +1297,7 @@ disassemblySteps =
       , phaseIndex = 2
       , title = "Lift date dial & date jumper"
       , side = DialSide
-      , activeCadSteps = [ 12 ]
+      , activeCadSteps = [ 12, 11 ]
       , partCodes = "801 610 · 810 610"
       , instructions = "Lift the numbered date dial ring (801 610) cleanly out of its channel, then remove the date jumper (810 610)."
       , cautionNote = Just "Never drop printed date dial (801 610) into ultrasonic wash—clean gently by hand with Rodico or pithwood."
@@ -1290,7 +1365,7 @@ disassemblySteps =
       , phaseIndex = 3
       , title = "Remove holder, Magic Lever & transmission wheel"
       , side = TrainSide
-      , activeCadSteps = [ 41, 40 ]
+      , activeCadSteps = [ 41, 40, 39 ]
       , partCodes = "022 252 (×2) · 839 610 · 831 611 · 505 611"
       , instructions = "Official Guide Block 6: remove the 2 holder screws (022 252), lift holder (839 610), then lift out pawl lever (Magic Lever, 831 611) and transmission wheel (505 611)."
       , cautionNote = Just "Inspect both hooked pawl tips of 831 611 under 10× loupe for burrs or wear before cleaning."
@@ -1422,7 +1497,7 @@ disassemblySteps =
       , phaseIndex = 7
       , title = "Remove minute wheel bridge, minute & setting wheels"
       , side = DialSide
-      , activeCadSteps = [ 22, 23 ]
+      , activeCadSteps = [ 22, 21, 23 ]
       , partCodes = "022 266 · 387 611 · 261 611 · 281 611"
       , instructions = "Official Guide Block 12: flip dial-side up, unscrew minute wheel bridge (387 611), then lift minute wheel (261 611) and setting wheel (281 611)."
       , cautionNote = Nothing
@@ -1550,7 +1625,7 @@ reassemblySteps =
       , phaseIndex = 2
       , title = "Oil pins & seat setting wheel, minute wheel & bridge"
       , side = DialSide
-      , activeCadSteps = [ 23, 22 ]
+      , activeCadSteps = [ 23, 21, 22 ]
       , partCodes = "281 611 · 261 611 · 387 611 · 022 266"
       , instructions = "Official Guide Block 2: apply 9010 (Synt-A-Lube) to minute wheel pin and setting wheel axle, seat setting wheel (281 611) and minute wheel (261 611), then secure minute wheel bridge (387 611)."
       , spotIds = [ "minute-wheel-post" ]
@@ -1679,7 +1754,7 @@ reassemblySteps =
       , phaseIndex = 6
       , title = "Oil ball-bearing, eccentric pin & seat Magic Lever + transmission wheel"
       , side = TrainSide
-      , activeCadSteps = [ 40 ]
+      , activeCadSteps = [ 39, 40 ]
       , partCodes = "505 611 · 831 611"
       , instructions = "Official Guide Block 8: apply 9010 at 3 points to the automatic ball-bearing, HP-1300 (S-4) to the eccentric pin & lower pivots, then seat transmission wheel (505 611) and Magic Lever pawl lever (831 611)."
       , spotIds = [ "auto-ball-bearing", "magic-lever-eccentric" ]
@@ -1749,7 +1824,7 @@ reassemblySteps =
       , phaseIndex = 8
       , title = "Oil seat, fit date dial, date jumper & guard"
       , side = DialSide
-      , activeCadSteps = [ 12, 8 ]
+      , activeCadSteps = [ 11, 12, 8 ]
       , partCodes = "801 610 · 810 610 · 808 610 · 022 2760 (×3)"
       , instructions = "Official Guide Block 12: lightly oil plate date-dial seat & jumper nose (9010), seat date dial (801 610) and date jumper (810 610), fasten date dial guard (808 610) with 3 screws, and test both midnight & push-crown date advance."
       , spotIds = [ "date-jumper-and-seat" ]
