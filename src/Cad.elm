@@ -82,7 +82,7 @@ sourceText : Source -> String
 sourceText src =
     case src of
         ServiceManual page note ->
-            "Seiko 7009A guide p. " ++ String.fromInt page ++ " · " ++ note
+            "Seiko 61A / 6100A technical guide p. " ++ String.fromInt page ++ " · " ++ note
 
         TeardownPhoto note ->
             "Teardown photo · " ++ note

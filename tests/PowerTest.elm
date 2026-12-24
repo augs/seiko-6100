@@ -6,7 +6,6 @@ import Expect
 import Geometry exposing (tau)
 import Mainspring
 import Test exposing (..)
-import Train
 import Winding
 
 
@@ -19,12 +18,12 @@ empty =
 
 
 suite =
-    describe "Energy path and beat events"
+    describe "Energy path, manual winding and beat events"
         [ test "winding moves the free band toward the wall without crossing the next turn" <|
             \_ ->
                 let
                     spec =
-                        Mainspring.seiko7009
+                        Mainspring.seiko6100
 
                     clear p =
                         let
@@ -50,7 +49,7 @@ suite =
                             < spec.barrelInnerDiameterMm
                             / 2
                             && p.opening
-                            > 0.7
+                            > 0.55
                             && List.all (\i -> separation i > spec.thicknessMm) (List.range 0 500)
 
                     packs =
@@ -65,36 +64,41 @@ suite =
                     , \_ -> Expect.equal True (List.all identity (List.map2 (<) centres (List.drop 1 centres)))
                     ]
                     ()
-        , test "one eccentric turn in either direction advances 8.46 sawteeth (4.23 per half-stroke, 1:1 rim lock)" <|
+        , test "manual crown winding advances ratchet by 34:52 CW and freewheels CCW" <|
             \_ ->
                 let
-                    angle =
-                        tau * toFloat Train.automatic.pinion / toFloat Train.automatic.wheel
+                    cw =
+                        Winding.wind tau Winding.initial
 
-                    a =
-                        Winding.rotate angle Winding.initial
-
-                    b =
-                        Winding.rotate -angle a
+                    ccw =
+                        Winding.wind -tau cw
                 in
-                Expect.all [ \_ -> close 8.46 a.teeth, \_ -> close 16.92 b.teeth, \_ -> close 0 b.angle ] ()
+                Expect.all
+                    [ \_ -> close (tau * 34 / 52) (Winding.ratchet cw)
+                    , \_ -> close (Winding.ratchet cw) (Winding.ratchet ccw)
+                    , \_ -> close 0 ccw.crownAngle
+                    ]
+                    ()
         , test "winding travel is independent of pointer sampling" <|
             \_ ->
                 let
                     slow =
-                        List.foldl (\_ s -> Winding.rotate 0.05 s) Winding.initial (List.range 1 500)
+                        List.foldl (\_ s -> Winding.wind 0.05 s) Winding.initial (List.range 1 500)
 
                     fast =
-                        Winding.rotate 25 Winding.initial
+                        Winding.wind 25 Winding.initial
                 in
-                close slow.teeth fast.teeth
-        , test "one ratchet revolution yields six hours of running time" <|
+                close (Winding.ratchet slow) (Winding.ratchet fast)
+        , test "one ratchet revolution yields seven hours of running time (84:12)" <|
             \_ ->
                 let
                     a =
                         Winding.initial
+
+                    b =
+                        Winding.windRatchet tau a
                 in
-                close 21600 (Winding.harvested a { a | teeth = 496 })
+                close 25200 (Winding.harvested a b)
         , test "a let-down spring stops the balance within seconds" <|
             \_ ->
                 let
@@ -106,7 +110,7 @@ suite =
                             go (n - 1) (D.advance 21600 (1 / 60) s)
                 in
                 go (60 * 10) empty |> Expect.greaterThan 0
-        , test "an empty spring gives no impulse but still unlocks, and a full one slips" <|
+        , test "an empty spring gives no impulse but still unlocks, and full reserve caps at capacity" <|
             \_ ->
                 let
                     full =
@@ -116,52 +120,35 @@ suite =
                         D.tuning False 1 D.initial
                 in
                 Expect.all [ \_ -> close D.capacity full.reserve, \_ -> D.amplitude (D.advance 21600 3 empty) |> Expect.lessThan (D.amplitude (D.advance 21600 3 noDrive)) ] ()
-        , test "gravity swings the oscillating weight to the bottom when inverted and winds the barrel" <|
+        , test "five manual crown turns deliver enough power to recover from low amplitude" <|
             \_ ->
                 let
-                    -- Watch tilted 90° sideways (g = (1, 0)): rotor swings smoothly to 3 o'clock & winds barrel
-                    settled =
-                        List.foldl (\_ s -> Winding.advanceWithGravity 1 0 0.02 s) Winding.initial (List.range 1 200)
-
-                    smallTilt =
-                        -- 10° tilt (< 19° Coulomb static-friction threshold) holds rotor steady!
-                        Winding.advanceWithGravity (sin (degrees 10)) -(cos (degrees 10)) 0.05 Winding.initial
-                in
-                Expect.all
-                    [ \_ -> Expect.greaterThan 15 (Winding.harvested Winding.initial settled)
-                    , \_ -> Expect.greaterThan 0.8 (sin settled.angle)
-                    , \_ -> close 0 smallTilt.velocity
-                    ]
-                    ()
-        , test "a full-speed rotor spin delivers enough power to recover from low amplitude" <|
-            \_ ->
-                let
-                    rotor =
-                        List.foldl (\_ s -> Winding.advanceWithGravity 0 0 0.05 s) (Winding.spin 32 Winding.initial) (List.range 1 100)
+                    wound =
+                        Winding.wind (5 * tau) Winding.initial
 
                     weak =
                         D.setAmplitude (degrees 65) empty
 
                     powered =
-                        D.wind (Winding.harvested Winding.initial rotor) weak
+                        D.wind (Winding.harvested Winding.initial wound) weak
                 in
                 Expect.greaterThan (D.amplitude weak) (D.amplitude (D.advance 21600 4 powered))
-        , test "SPRON 100 mainspring geometry yields ~39h reserve, ~3 mN·m torque, and ~50 nJ/beat" <|
+        , test "Seiko 6100A 0401525 (1.10×0.12×320 mm, Ø9.5 mm) fixed-end mainspring yields ~41h reserve, ~4.0 mN·m torque, and ~61 nJ/beat" <|
             \_ ->
                 let
                     ms =
-                        Mainspring.compute Mainspring.seiko7009 (Mainspring.reserveSeconds Mainspring.seiko7009 * 0.75)
+                        Mainspring.compute Mainspring.seiko6100 (Mainspring.reserveSeconds Mainspring.seiko6100 * 0.75)
                 in
                 Expect.all
-                    [ \_ -> Expect.greaterThan 36 ms.reserveHours
-                    , \_ -> Expect.lessThan 44 ms.reserveHours
-                    , \_ -> Expect.greaterThan 2.5 ms.plateauTorqueMNm
-                    , \_ -> Expect.lessThan 4.0 ms.plateauTorqueMNm
-                    , \_ -> Expect.greaterThan 40 ms.escapeEnergyPerBeatNJ
-                    , \_ -> Expect.lessThan 70 ms.escapeEnergyPerBeatNJ
+                    [ \_ -> Expect.greaterThan 38 ms.reserveHours
+                    , \_ -> Expect.lessThan 45 ms.reserveHours
+                    , \_ -> Expect.greaterThan 3.5 ms.plateauTorqueMNm
+                    , \_ -> Expect.lessThan 4.6 ms.plateauTorqueMNm
+                    , \_ -> Expect.greaterThan 50 ms.escapeEnergyPerBeatNJ
+                    , \_ -> Expect.lessThan 75 ms.escapeEnergyPerBeatNJ
                     ]
                     ()
-        , test "S-curve torque stays flat across the central plateau and caps at the slipping bridle" <|
+        , test "S-curve torque stays flat across the central plateau" <|
             \_ ->
                 Expect.all
                     [ \_ -> close 0 (Mainspring.torqueCurve 0)

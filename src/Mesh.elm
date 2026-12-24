@@ -1,6 +1,5 @@
 module Mesh exposing (Msg(..), State, advance, initial, next, overlay, panel, picker, scrubber, stage, update)
 
-import AutomaticSubsystem
 import Cycloid
 import Dict exposing (Dict)
 import Geometry exposing (..)
@@ -37,10 +36,6 @@ studies p =
     , escapeStudy p
     , Study "Cannon → minute" "Cannon pinion" "Minute wheel" Train.cannon
     , Study "Minute → hour" "Minute pinion" "Hour wheel" Train.hour
-    , Study "Hour → calendar" "Hour wheel" "Intermediate wheel" Train.calendar
-    , Study "Calendar → date" "Intermediate pinion" "Date driver" Train.dateWheel
-    , Study "Rotor → reduction" "Rotor pinion" "First reduction" Train.automatic
-    , Study "Reduction → ratchet" "Second reduction" "Ratchet wheel" Train.winding
     ]
 
 
@@ -238,25 +233,7 @@ world pair =
                         0
 
                 body =
-                    let
-                        ratchet =
-                            let
-                                mm =
-                                    Train.moduleSize Train.winding * 1.37
-                            in
-                            List.map (\( u, v ) -> ( u / mm, v / mm )) TrainSubsystem.ratchetTeeth
-
-                        blank =
-                            if pair /= Train.winding then
-                                Wheel.cut n mate r 1.4 mat spokes
-
-                            else if n == pair.wheel then
-                                insetPlate 1.4 0.038 mat (AutomaticSubsystem.reductionPinion r) []
-
-                            else
-                                insetPlate 1.4 0.038 mat ratchet []
-                    in
-                    at 0 0 -1.4 [ blank ]
+                    at 0 0 -1.4 [ Wheel.cut n mate r 1.4 mat spokes ]
 
                 turning =
                     if r > 6 then
@@ -404,15 +381,7 @@ stage v state =
             (state.cycles * pi - (pi / 4 - 0.003)) / size.left
 
         angleB =
-            if pair == Train.winding then
-                let
-                    ( dx, dy ) =
-                        pair.offset
-                in
-                Train.mesh Train.barrel 0 - atan2 dy dx - (angleA - AutomaticSubsystem.reductionPhase) * size.left / size.right
-
-            else
-                Train.mesh { pair | offset = ( 1, 0 ) } angleA
+            Train.mesh { pair | offset = ( 1, 0 ) } angleA
 
         pose =
             E.object [ ( "angles", E.object [ ( "input", E.float angleA ), ( "output", E.float angleB ) ] ) ]

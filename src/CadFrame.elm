@@ -1,4 +1,4 @@
-module CadFrame exposing (autoXY, backMm, barrelXY, circlePath, congeArc, escXY, reductionXY, roundedRect, sampleEvery, scaleMm, scalePath, thirdXY, toMm, translatePath)
+module CadFrame exposing (autoXY, backMm, barrelXY, circlePath, congeArc, crownXY, escXY, reductionXY, roundedRect, sampleEvery, scaleMm, scalePath, thirdXY, toMm, translatePath)
 
 {-| The movement frame in millimetres, shared by every CAD subsystem.
 -}
@@ -45,6 +45,11 @@ autoXY =
 reductionXY : Point
 reductionXY =
     toMm Layout.reduction
+
+
+crownXY : Point
+crownXY =
+    toMm Layout.crownWheel
 
 
 scalePath : Float -> Path -> Path

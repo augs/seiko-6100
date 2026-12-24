@@ -1,12 +1,7 @@
 import initOC from "replicad-opencascadejs";
 import wasmUrl from "replicad-opencascadejs/wasm?url";
 import { moveSolid } from "../cad/drive.mjs";
-import {
-  posedDateJumper,
-  posedReturns,
-  posedYoke,
-  posedJumper,
-} from "../cad/returns.mjs";
+import { posedYoke } from "../cad/returns.mjs";
 import {
   buildShapes,
   buildSolid,
@@ -74,44 +69,9 @@ self.onmessage = async (event) => {
       }
       const posed = lastShapes.map((shape, i) => {
         const part = assembly.parts[i];
-        if (
-          part.id === "day-return-springs" &&
-          drive?.motions["spring-a"]?.radians
-        )
-          return posedReturns(oc, buildSolid, assembly.parts, drive.motions);
-        if (part.id === "day-jumper" && drive?.motions["weekday-tip"])
-          return posedJumper(
-            oc,
-            buildSolid,
-            part,
-            drive.motions["weekday-tip"].translation,
-          );
         const joint = drive?.motions[part.id];
-        if (part.id === "date-jumper" && joint?.radians)
-          return posedDateJumper(oc, buildSolid, part, joint.radians);
         if (part.id === "yoke" && joint?.radians)
           return posedYoke(oc, buildSolid, part, joint);
-        if (
-          part.id === "date-driving-wheel" &&
-          joint &&
-          drive.motions["date-pin"]?.radians !== joint.radians
-        ) {
-          const body = part.solid.solid;
-          const items = body.items.map((item) => {
-            const motion = drive.motions[item.role];
-            return motion
-              ? {
-                  op: "transform",
-                  x: 0,
-                  y: 0,
-                  z: 0,
-                  rz: motion.radians - joint.radians,
-                  solid: item,
-                }
-              : item;
-          });
-          shape = buildSolid(oc, { ...part.solid, solid: { ...body, items } });
-        }
         return moveSolid(oc, shape, part, joint);
       });
       const step = exportStep(oc, posed);

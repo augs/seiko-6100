@@ -1,6 +1,5 @@
 module Exploded exposing (Mode(..), Msg(..), State, controls, frame, initial, layout, orientation, parts, shockScene, special, update, view)
 
-import AutomaticSubsystem
 import Catalogue
 import Crown
 import Dict
@@ -146,7 +145,7 @@ parts mode =
             [ 0 ]
 
         Keys ->
-            [ 0, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 50, 51, 52, 53, 55, 56 ]
+            [ 0, 3, 14, 23, 24, 50, 51, 52, 53, 55, 56 ]
 
         Seat ->
             [ 0, 32, 33, 34, 46 ]
@@ -356,11 +355,7 @@ frame v s =
                     [ ( "layout", coding (layout s.mode g) ) ]
 
         release =
-            if s.mode == Part 41 then
-                vec AutomaticSubsystem.magicLever.release
-
-            else
-                E.null
+            E.null
     in
     [ ( "rotation", vec [ v.x, v.y, z ] )
     , ( "releasePawls", release )
@@ -417,7 +412,7 @@ view elapsed crown s =
         info =
             case s.mode of
                 Seat ->
-                    div [] [ preset "Pallet cock · 161 004" "Follow the escape wheel and pallet staff into their bearings, then fit the cock and its two 012 066 screws.", div [ class "steps" ] [ phase 1 "Lift", phase 0.55 "Bridge", phase 0 "Seat" ] ]
+                    div [] [ preset "Pallet cock · 161 805" "Follow the escape wheel and pallet staff into their bearings, then fit the cock and its two 022 468 screws.", div [ class "steps" ] [ phase 1 "Lift", phase 0.55 "Bridge", phase 0 "Seat" ] ]
 
                 Keys ->
                     Html.map CrownAction (Crown.panel elapsed crown)

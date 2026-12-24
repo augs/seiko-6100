@@ -1,11 +1,12 @@
 module Plates exposing (carrierOutline, centerOutline, cockOutline, forkOutline, forkPivot, trainSlot, trainWindow)
 
-import AutomaticSubsystem
 import BridgeSurvey
 import Contact
+import Cycloid
 import Geometry exposing (..)
 import Layout exposing (back)
 import Lever
+import Train
 
 
 
@@ -109,8 +110,14 @@ cockOutline =
         ( wx, wy ) =
             Layout.automatic
 
+        firstWheelOutline =
+            Cycloid.cadOutline Train.automatic.pinion Train.automatic.wheel ((Train.pitch Train.automatic).pinion * 1.37)
+
+        firstWheelRadius =
+            List.maximum (List.map (\( x, y ) -> sqrt (x * x + y * y)) firstWheelOutline) |> Maybe.withDefault 0
+
         relief =
-            (AutomaticSubsystem.firstWheelRadius + 0.19) / 1.37
+            (firstWheelRadius + 0.19) / 1.37
 
         collar =
             55 / 39

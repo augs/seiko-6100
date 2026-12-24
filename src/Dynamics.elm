@@ -49,7 +49,7 @@ speedFactor s =
 
 
 capacity =
-    Mainspring.reserveSeconds Mainspring.seiko7009
+    Mainspring.reserveSeconds Mainspring.seiko6100
 
 
 wind seconds s =
@@ -57,11 +57,11 @@ wind seconds s =
 
 
 
--- S-curved automatic mainspring torque plateau with slipping-bridle ceiling.
+-- S-curved manual-wind mainspring torque curve (Seiko 6100A 0401525, fixed tongue end).
 
 
 driveFactor seconds =
-    Mainspring.driveFactor Mainspring.seiko7009 seconds
+    Mainspring.driveFactor Mainspring.seiko6100 seconds
 
 
 quality =

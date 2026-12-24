@@ -13,7 +13,6 @@ import "./compare.css";
 import "./inspection-cad.css";
 import "./overlay.css";
 import "./chrome.css";
-import "./photo-overlay";
 import {
   createElement,
   Blend,
@@ -30,6 +29,7 @@ import {
   EyeOff,
   Eye,
   RotateCcw,
+  RotateCw,
   X,
   Scan,
   BookOpen,
@@ -71,6 +71,7 @@ const icons = {
   EyeOff,
   Eye,
   RotateCcw,
+  RotateCw,
   X,
   Scan,
   BookOpen,

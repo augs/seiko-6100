@@ -3,10 +3,6 @@ import * as T from "three";
 // Artwork uses the same XY registration in millimetres as the CAD solids.
 // Only the upward-facing land gets UVs; the mark must not bleed into bores.
 const stamps = {
-  "oscillating-weight": {
-    z: 4.48,
-    url: new URL("./marks/rotor.svg", import.meta.url),
-  },
   "train-bridge": {
     plane: "top-plane",
     url: new URL("./marks/bridge.svg", import.meta.url),

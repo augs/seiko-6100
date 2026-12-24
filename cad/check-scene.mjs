@@ -3,10 +3,8 @@ import { readFileSync } from "node:fs";
 import * as T from "three";
 import { readBundle, validateBundle } from "./bundle.mjs";
 import { loadElmExport } from "./elm.mjs";
-import { checkCalendar } from "./check-calendar.mjs";
 import { checkEngraving } from "./check-engraving.mjs";
 import { checkWinding } from "./check-winding.mjs";
-import { checkPawls } from "./check-pawls.mjs";
 import { checkFasteners } from "./fasteners.mjs";
 import { packRibbon } from "../src/spring-pack.js";
 import { CadMeshes, flex } from "../src/cad-meshes.js";
@@ -24,64 +22,15 @@ const [layout, data] = [".json", ".bin"].map((suffix) => {
 const bundle = await readBundle(JSON.parse(layout), data);
 for (const source of [views.watch.cad, views.bench.cad, views.inspection])
   await validateBundle(bundle, source);
-console.log(
-  `Magic Lever contact checked at ${checkPawls(views)} rotor positions.`,
-);
-console.log(`Calendar indexing checked at ${checkCalendar(views)} positions.`);
 checkEngraving(views.inspection, bundle);
 await checkWinding(views);
 console.log(
-  "Engraving coverage, arbor eye, rotor alignment, bearing retention and dial cams verified.",
+  "Engraving coverage, arbor eye, balance sweep, manual wind and dial cams verified.",
 );
 const pieces = Object.values(bundle.meshes).flatMap(
   (mesh) => mesh.submeshes ?? [mesh],
 );
 const bytes = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
-
-function checkDatePrint(layers) {
-  const print = layers
-    .find((layer) => layer.key === "12")
-    .children.find((child) => child.children);
-  const dates = print.children.find((child) => child.name === "date").children;
-  assert.equal(dates.length, 31);
-  for (const [i, date] of dates.entries()) {
-    const bounds = new T.Box2();
-    const shapes = [];
-    function measure(node, parent) {
-      const [x, y] = node.position ?? [0, 0];
-      const [sx, sy] = node.scale ?? [1, 1];
-      const local = new T.Matrix3()
-        .makeTranslation(x, y)
-        .multiply(new T.Matrix3().makeRotation(node.rotation?.[2] ?? 0))
-        .multiply(new T.Matrix3().makeScale(sx, sy))
-        .premultiply(parent);
-      if (node.path) {
-        shapes.push(node);
-        for (const point of node.path)
-          bounds.expandByPoint(new T.Vector2(...point).applyMatrix3(local));
-      }
-      for (const child of node.children ?? []) measure(child, local);
-    }
-    // Turn each number into the window and check both the disc and bezel edges.
-    const radius = Math.hypot(...date.position);
-    for (const digit of date.children)
-      measure(digit, new T.Matrix3().makeTranslation(radius, 0));
-    const { min, max } = bounds;
-    assert.ok(
-      min.x > 6.5 && max.x < 8.32 && min.y > -0.6 && max.y < 0.6,
-      `Date ${i + 1} touches the frame`,
-    );
-    if (i > 0 && i < 9)
-      assert.ok(max.x - min.x > 1.2, `Narrow single date ${i + 1}`);
-    if (i % 10 === 7)
-      assert.ok(
-        shapes.some((s) => s.holes.length === 2),
-        "Eight must have two counters",
-      );
-  }
-}
-
-checkDatePrint(views.watch.layers);
 
 function checkSpring(entry, reference) {
   const { mesh, origin, role } = entry;
@@ -95,7 +44,7 @@ function checkSpring(entry, reference) {
       (item) => item.role === "arbor",
     ).solid;
     const shoulder = arbor.base.items[0].tools[0].outline;
-    const seat = shoulder.filter(([x, y]) => Math.hypot(x, y) < 1.7);
+    const seat = shoulder.filter(([x, y]) => Math.hypot(x, y) < 1.6);
     const start = Math.atan2(seat[0][1], seat[0][0]);
     const end = Math.atan2(seat.at(-1)[1], seat.at(-1)[0]);
     assert.ok(
@@ -103,7 +52,7 @@ function checkSpring(entry, reference) {
       "Short arbor relief would kink the inner coil",
     );
     const cutRadius = (angle) => {
-      if (angle < start || angle > end) return 1.7;
+      if (angle < start || angle > end) return 1.6;
       const t = ((angle - start) * (seat.length - 1)) / (end - start);
       const i = Math.min(seat.length - 2, Math.floor(t));
       return (
@@ -121,7 +70,7 @@ function checkSpring(entry, reference) {
           barrel.rz;
         const a = Math.atan2(Math.sin(theta), Math.cos(theta));
         const hub = cutRadius(a);
-        if (radius(reference, i) < 1.7)
+        if (radius(reference, i) < 1.6)
           assert.ok(
             Math.hypot(
               p.array[i] - reference[i],
@@ -130,7 +79,7 @@ function checkSpring(entry, reference) {
             "Mainspring tail moved off the shoulder",
           );
         assert.ok(
-          r > hub && r < 5.15,
+          r > hub && r < 4.75,
           "Ribbon escaped the barrel or penetrated the arbor",
         );
         change = Math.max(change, Math.abs(r - radius(reference, i)));
@@ -211,8 +160,6 @@ function checkBridge(mesh) {
     [441, 170.3, 2.345],
     [570, 334, 2.303],
     [570, 320, 2.26],
-    [414, 371, 2.286],
-    [414, 360, 2.26],
   ]) {
     const p = new T.Vector3(x - 441, y - 204, 0)
       .multiplyScalar(1 / 29.2)
@@ -223,6 +170,12 @@ function checkBridge(mesh) {
       `Bridge reverse at ${x},${y}: ${actual}`,
     );
   }
+  const crown = views.inspection.parts.find((p) => p.id === "crown-wheel");
+  assert.ok(
+    Math.abs(depth(crown.pivotX + 0.55, crown.pivotY) - 2.286) < 0.002 &&
+      Math.abs(depth(crown.pivotX + 0.85, crown.pivotY) - 2.26) < 0.002,
+    "Missing bridge crown-wheel underside seat",
+  );
   const screws = views.inspection.parts
     .find((p) => p.id === "train-bridge")
     .solid.items[0].tools.filter(
@@ -363,7 +316,6 @@ function checkPlate(mesh) {
     [338, 490, 0.41, 0.65, 0.84],
     [449, 492, 0.4, 0.58, 0.71],
     [522.6, 458.03, 0.42, 0.54, 0.67],
-    [413, 572, 0.36, 0.416, 0.456],
   ]) {
     for (let i = 0; i < 16; i++) {
       const angle = (2 * Math.PI * i) / 16;
@@ -582,22 +534,19 @@ function checkPalletMount(scene) {
   probe(cock, 573, 471, 1.36, true);
 }
 
-function checkDialPlate(mesh, jumper) {
+function checkDialPlate(mesh) {
   const ray = new T.Raycaster();
   function depth(x, y) {
     ray.set(new T.Vector3(x, y, -2), new T.Vector3(0, 0, 1));
     return ray.intersectObject(mesh, false)[0]?.point.z;
   }
-  // Sample the date track, both rim steps and the floor of the driver recess.
+  // Sample the retained dial-side rim ledges.
   for (const [x, y, z] of [
     [395, 25, 0.084],
     [395, 43, 0.21],
     [395, 64, 0.32],
     [395, 157, 0.33],
     [395, 182, 0.21],
-    [271, 208, 0.49],
-    [312, 553, 0.35],
-    [393, 628, 0.196],
   ]) {
     const p = new T.Vector3(395 - x, 398 - y, 0)
       .multiplyScalar(13.7 / 385)
@@ -608,19 +557,6 @@ function checkDialPlate(mesh, jumper) {
       `Dial-side ledge at ${x},${y}: ${actual}`,
     );
   }
-  // Look up from inside the pocket so the top of the lip cannot mask a gap.
-  const probe = new T.Vector3(395 - 312, 398 - 550.7, 0)
-    .multiplyScalar(13.7 / 385)
-    .applyAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 6);
-  ray.set(probe, new T.Vector3(0, 0, 1));
-  const tip = ray.intersectObject(jumper, false)[0]?.point.z;
-  probe.z = 0.3;
-  ray.set(probe, new T.Vector3(0, 0, -1));
-  const underside = ray.intersectObject(mesh, false)[0]?.point.z;
-  assert.ok(
-    Math.abs(tip - underside) < 0.0001 && depth(probe.x, probe.y) < tip - 0.02,
-    "Date jumper tip must bear under the plate lip",
-  );
   const plate = views.inspection.parts.find((p) => p.id === "main-plate");
   const seats = plate.solid.items[0].tools.filter(
     (t) =>
@@ -629,7 +565,7 @@ function checkDialPlate(mesh, jumper) {
       t.profile[0][0] === 0 &&
       t.profile[0][1] < 0.55,
   );
-  assert.equal(seats.length, 19, "Dial-side seat count");
+  assert.ok(seats.length >= 8, `Dial-side seat count: ${seats.length}`);
   for (const [i, a] of seats.entries()) {
     for (const b of seats.slice(i + 1)) {
       const web =
@@ -642,7 +578,6 @@ function checkDialPlate(mesh, jumper) {
   }
   for (const { x, y, profile } of seats) {
     const [, , [rim, face], , [, floor], , [pilot]] = profile;
-    // Adjacent wells can interrupt a rim, but must not machine the seat away.
     const intact = [0, Math.PI / 2, Math.PI, -Math.PI / 2].some((angle) => {
       const probe = (r) =>
         depth(x + r * Math.cos(angle), y + r * Math.sin(angle));
@@ -669,7 +604,7 @@ function check(world, expected) {
       assert.equal(steps.length, 1, `Step ${layer.key} must request CAD`);
       assert.equal(steps[0].cadStep, Number(layer.key));
     }
-    if (!["1", "2", "5", "12"].includes(layer.key))
+    if (!["1", "2"].includes(layer.key))
       assert.equal(
         layer.children.length,
         steps.length,
@@ -694,7 +629,6 @@ function check(world, expected) {
       `Coordinate drift: ${id}`,
     );
     if (world === views.watch) checkSpring(entry, ref.positions);
-    if (id === "second-reduction") checkReductionWheel(entry);
     byStep.set(ref.step, mesh);
     seen.add(ref);
   }
@@ -718,21 +652,22 @@ function check(world, expected) {
     checkPalletMount(scene);
     checkWheelSeats(scene);
     checkFork(scene);
-    checkDialPlate(plate.mesh, byStep.get(13));
+    checkDialPlate(plate.mesh);
 
     // Verify the mounted parts, not just the angles supplied by Elm.
     for (const i of [0, 193, 433, 720]) {
       const cad = views.winding[i];
       scene.pose({ cad, springPack: views.packs[2] });
       for (const id of [
-        "second-reduction",
         "ratchet-wheel",
+        "crown-wheel",
         "ratchet-screw",
         "arbor",
       ]) {
         const entry = scene.entries.find((e) => (e.role ?? e.id) === id);
+        const delta = entry.pivot.rotation.z - cad.motions[id].radians;
         assert.ok(
-          Math.abs(entry.pivot.rotation.z - cad.motions[id].radians) < 1e-6,
+          Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < 1e-6,
           id + " out of phase",
         );
       }

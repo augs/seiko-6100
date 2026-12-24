@@ -1,6 +1,6 @@
 import { requiredDrives, driveChecks, moveSolid } from "./drive.mjs";
 import { checkKeeper } from "./diashock.mjs";
-import { clickCheck, indexCheck } from "./contacts.mjs";
+import { clickCheck } from "./contacts.mjs";
 
 export const requiredPoses = [
   "entry-lock",
@@ -11,17 +11,12 @@ export const requiredPoses = [
   "exit-lock",
   "exit-impulse",
   "exit-drop",
-  "rotor-360",
   "train-pitch",
-  "magic-lever-crank",
-  "calendar-rollover",
-  "motion-calendar-mesh",
+  "motion-mesh",
   "click-unwind-lock",
   "collet-seat",
   "upper-diashock",
   "lower-diashock",
-  "index-day",
-  "index-date",
   ...requiredDrives.map((id) => "drive-" + id),
 ];
 
@@ -857,43 +852,6 @@ export function createInspector(oc, assembly, options = {}) {
     });
   }
 
-  // 360° Oscillating Weight (509 069) full-circle clearance sweep (8 angles × 45°)
-  motion.set("rotor-360", () => {
-    const rotorShape = shapeById.get("oscillating-weight");
-    const obstacles = [
-      "balance-cock",
-      "balance-screw",
-      "ratchet-screw",
-      "second-reduction-screw",
-    ]
-      .filter((id) => shapeById.has(id))
-      .map((id) => shapeById.get(id));
-    let minRotorClr = Infinity;
-    let maxRotorOverlap = 0;
-    for (let i = 0; i < 8; i++) {
-      const ang = (i * Math.PI) / 4;
-      const rot = rotateShapeAroundZ(oc, rotorShape, 0, 0, ang);
-      for (const obs of obstacles) {
-        const m = measurePair(oc, rot, obs, false);
-        minRotorClr = Math.min(minRotorClr, m.minDistanceMm);
-        maxRotorOverlap = Math.max(maxRotorOverlap, m.overlapVolumeMm3);
-      }
-    }
-    const rotorOk = maxRotorOverlap <= 5e-4 && minRotorClr >= 0.03;
-    return {
-      id: "rotor-360",
-      name: "9 · Rotor 360° sweep (8×45°)",
-      phase: "Automatic 360°",
-      escapeForkDistanceMm: minRotorClr,
-      escapeForkOverlapMm3: maxRotorOverlap,
-      forkBalanceDistanceMm: minRotorClr,
-      forkBalanceOverlapMm3: 0,
-      status: rotorOk ? "pass" : "fail",
-      note: rotorOk
-        ? `360° clear: min clearance ${(minRotorClr * 1000).toFixed(1)} µm over bridges & screws`
-        : `Rotor interference in 360° sweep (${maxRotorOverlap.toFixed(5)} mm³)`,
-    };
-  });
   if (options.runDynamic !== false) {
     const drives = driveChecks(
       oc,
@@ -907,7 +865,7 @@ export function createInspector(oc, assembly, options = {}) {
     );
     for (const [id, check] of drives) motion.set(id, check);
   }
-  // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 14L/64T → Third 10L/75T → Fourth 8L)
+  // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 12L/80T → Third 10L/60T → Fourth 8L)
   motion.set("train-pitch", () => {
     const barMeta = partMeta.get("barrel-complete");
     const thMeta = partMeta.get("third-wheel");
@@ -915,13 +873,13 @@ export function createInspector(oc, assembly, options = {}) {
     const cenS = shapeById.get("center-wheel");
     const thS = shapeById.get("third-wheel");
     const f4S = shapeById.get("fourth-wheel");
-    const stepCenter = (2 * Math.PI) / 64;
+    const stepCenter = (2 * Math.PI) / 80;
     let maxTrainOverlap = 0;
     let minTrainDist = Infinity;
     for (let i = 1; i <= 4; i++) {
       const dCenter = (stepCenter * i) / 4;
-      const dBarrel = -dCenter / 6.0;
-      const dThird = -dCenter * 6.4;
+      const dBarrel = -dCenter / 7.0;
+      const dThird = -dCenter * 8.0;
       const dFourth = dCenter * 60.0;
       const barR = rotateShapeAroundZ(
         oc,
@@ -952,8 +910,8 @@ export function createInspector(oc, assembly, options = {}) {
     const trainOk = maxTrainOverlap <= 0.005;
     return {
       id: "train-pitch",
-      name: "11 · Going train coupled pitch",
-      phase: "84:14 · 64:10 · 75:8",
+      name: "9 · Going train coupled pitch",
+      phase: "84:12 · 80:10 · 60:8",
       escapeForkDistanceMm: minTrainDist,
       escapeForkOverlapMm3: maxTrainOverlap,
       forkBalanceDistanceMm: minTrainDist,
@@ -965,113 +923,12 @@ export function createInspector(oc, assembly, options = {}) {
     };
   });
 
-  // Follow the lever through the eccentric stroke exactly as the viewer
-  // animates it. The eye must keep riding the cam while the body clears
-  // the bridge and rotor.
-  motion.set("magic-lever-crank", () => {
-    const strokes = (assembly.drivePoses ?? []).filter((p) =>
-      p.id.startsWith("lever-"),
-    );
-    if (!strokes.length) throw new Error("Missing Magic Lever stroke samples");
-    const place = (id, joint) =>
-      derive(
-        moveSolid(oc, shapeById.get(id), partMeta.get(id), joint),
-        shapeById.get(id),
-        "move",
-        joint,
-      );
-    const eye = assembly.rules.find(
-      (r) =>
-        [r.partA, r.partB].includes("magic-lever") &&
-        [r.partA, r.partB].includes("first-reduction"),
-    ).kind;
-    let minMlClr = Infinity;
-    let maxMlOverlap = 0;
-    let eyeMin = Infinity;
-    let eyeMax = 0;
-    for (const { motions } of strokes) {
-      const lever = place("magic-lever", motions["magic-lever"]);
-      const cam = place("first-reduction", motions["first-reduction"]);
-      for (const id of ["train-bridge", "oscillating-weight"]) {
-        const m = measurePair(oc, lever, shapeById.get(id), false);
-        minMlClr = Math.min(minMlClr, m.minDistanceMm);
-        maxMlOverlap = Math.max(maxMlOverlap, m.overlapVolumeMm3);
-      }
-      const m = measurePair(oc, lever, cam, false);
-      eyeMin = Math.min(eyeMin, m.minDistanceMm);
-      eyeMax = Math.max(eyeMax, m.minDistanceMm);
-      maxMlOverlap = Math.max(maxMlOverlap, m.overlapVolumeMm3);
-    }
-    const seated = eyeMin >= eye.minMm * 0.75 && eyeMax <= eye.maxMm * 1.15;
-    const mlOk = maxMlOverlap <= 5e-4 && minMlClr >= 0.04 && seated;
-    return {
-      id: "magic-lever-crank",
-      name: "12 · Magic Lever eccentric stroke",
-      phase: `${strokes.length} crank phases on the rendered path`,
-      escapeForkDistanceMm: minMlClr,
-      escapeForkOverlapMm3: maxMlOverlap,
-      forkBalanceDistanceMm: eyeMin,
-      forkBalanceOverlapMm3: 0,
-      status: mlOk ? "pass" : "fail",
-      note: mlOk
-        ? `Full stroke clear: min ${(minMlClr * 1000).toFixed(1)} µm to bridge & rotor, eye ${(eyeMin * 1000).toFixed(1)}–${(eyeMax * 1000).toFixed(1)} µm on the cam`
-        : !seated
-          ? `Lever eye left the eccentric (${(eyeMin * 1000).toFixed(1)}–${(eyeMax * 1000).toFixed(1)} µm)`
-          : `Magic Lever collision during stroke (${maxMlOverlap.toFixed(5)} mm³, min ${(minMlClr * 1000).toFixed(1)} µm)`,
-    };
-  });
-
-  // Midnight Date (1/31) & 2:00 AM Bilingual Day Star (2/14) Rollover Sweep
-  motion.set("calendar-rollover", () => {
-    const ddS = shapeById.get("date-dial");
-    const dsS = shapeById.get("day-disk-star");
-    const hrS = shapeById.get("dial-holding-ring");
-    const dgS = shapeById.get("date-dial-guard");
-    const ddRot = rotateShapeAroundZ(oc, ddS, 0, 0, (2 * Math.PI) / 31);
-    const dsRot = rotateShapeAroundZ(oc, dsS, 0, 0, (-4 * Math.PI) / 14);
-    const m1 = measurePair(oc, ddRot, hrS, false);
-    const m2 = measurePair(oc, ddRot, dsRot, false);
-    const m3 = measurePair(oc, dsRot, dgS, false);
-    const minCalClr = Math.min(
-      m1.minDistanceMm,
-      m2.minDistanceMm,
-      m3.minDistanceMm,
-    );
-    const maxCalOverlap = Math.max(
-      m1.overlapVolumeMm3,
-      m2.overlapVolumeMm3,
-      m3.overlapVolumeMm3,
-    );
-    // The day disk overhangs the date ring's printed edge by design.
-    const calOk =
-      maxCalOverlap <= 5e-4 &&
-      Math.min(m1.minDistanceMm, m3.minDistanceMm) >= 0.03 &&
-      m2.minDistanceMm >= 0.008;
-    return {
-      id: "calendar-rollover",
-      name: "13 · Midnight day-date rollover",
-      phase: "1/31 date · 2/14 bilingual day",
-      escapeForkDistanceMm: minCalClr,
-      escapeForkOverlapMm3: maxCalOverlap,
-      forkBalanceDistanceMm: minCalClr,
-      forkBalanceOverlapMm3: 0,
-      status: calOk ? "pass" : "fail",
-      note: calOk
-        ? `Midnight date + 2AM bilingual day step clear: min ${(minCalClr * 1000).toFixed(1)} µm`
-        : `Calendar rollover interference (${maxCalOverlap.toFixed(5)} mm³)`,
-    };
-  });
-
-  // Coupled 4-stage Motion & Calendar Gear Mesh Sweep (Cannon 16T -> Minute 48T/12L -> Hour 48T -> Inter 24T/12L -> Date 48T)
-  motion.set("motion-calendar-mesh", () => {
+  // Coupled 2-stage Motion Works gear mesh sweep (Cannon 16T -> Minute 48T/12L -> Hour 48T)
+  motion.set("motion-mesh", () => {
     const minMeta = partMeta.get("minute-wheel");
-    const intMeta = partMeta.get("intermediate-date");
-    const dwMeta = partMeta.get("date-driving-wheel");
     const canS = shapeById.get("cannon-pinion");
     const minS = shapeById.get("minute-wheel");
     const hrS = shapeById.get("hour-wheel");
-    const intS = shapeById.get("intermediate-date");
-    const dwS = shapeById.get("date-driving-wheel");
     const stepCan = (2 * Math.PI) / 16;
     let maxDialOverlap = 0;
     let minDialDist = Infinity;
@@ -1079,8 +936,6 @@ export function createInspector(oc, assembly, options = {}) {
       const dCan = (stepCan * i) / 4;
       const dMin = -dCan / 3.0;
       const dHr = dCan / 12.0;
-      const dInt = -dHr * 2.0;
-      const dDw = dHr * 0.5;
       const canR = rotateShapeAroundZ(oc, canS, 0, 0, dCan);
       const minR = rotateShapeAroundZ(
         oc,
@@ -1090,25 +945,9 @@ export function createInspector(oc, assembly, options = {}) {
         dMin,
       );
       const hrR = rotateShapeAroundZ(oc, hrS, 0, 0, dHr);
-      const intR = rotateShapeAroundZ(
-        oc,
-        intS,
-        intMeta.pivotX,
-        intMeta.pivotY,
-        dInt,
-      );
-      const dwR = rotateShapeAroundZ(
-        oc,
-        dwS,
-        dwMeta.pivotX,
-        dwMeta.pivotY,
-        dDw,
-      );
       for (const [a, b] of [
         [canR, minR],
         [minR, hrR],
-        [hrR, intR],
-        [intR, dwR],
       ]) {
         const m = measurePair(oc, a, b, false);
         minDialDist = Math.min(minDialDist, m.minDistanceMm);
@@ -1117,17 +956,17 @@ export function createInspector(oc, assembly, options = {}) {
     }
     const dialMeshOk = maxDialOverlap <= 0.005;
     return {
-      id: "motion-calendar-mesh",
-      name: "14 · Motion & calendar gear mesh",
-      phase: "16:48 · 12:48 · 48:24 · 12:48",
+      id: "motion-mesh",
+      name: "10 · Motion works gear mesh",
+      phase: "16:48 · 12:48",
       escapeForkDistanceMm: minDialDist,
       escapeForkOverlapMm3: maxDialOverlap,
       forkBalanceDistanceMm: minDialDist,
       forkBalanceOverlapMm3: 0,
       status: dialMeshOk ? "pass" : "fail",
       note: dialMeshOk
-        ? `All 4 dial-side gear meshes clear over full pitch (max ${maxDialOverlap.toFixed(5)} mm³)`
-        : `Dial-side gear mesh interference (${maxDialOverlap.toFixed(5)} mm³)`,
+        ? `Both motion-works meshes clear over full pitch (max ${maxDialOverlap.toFixed(5)} mm³)`
+        : `Motion-works gear mesh interference (${maxDialOverlap.toFixed(5)} mm³)`,
     };
   });
   motion.set("collet-seat", () => {
@@ -1162,8 +1001,6 @@ export function createInspector(oc, assembly, options = {}) {
   motion.set("click-unwind-lock", () => clickCheck(contact));
   motion.set("upper-diashock", () => checkKeeper(contact, true));
   motion.set("lower-diashock", () => checkKeeper(contact, false));
-  motion.set("index-day", () => indexCheck(contact, true));
-  motion.set("index-date", () => indexCheck(contact, false));
 
   return {
     motion,
@@ -1428,14 +1265,13 @@ export async function verifyAssembly(oc, assembly, options = {}) {
       : "fail";
   const requiredBehavior = [
     "reserve",
-    "slip",
+    "capacity-cap",
     "torque",
     "stall-restart",
     "friction",
     "impulse",
     "rate-trim",
-    "rotor-gravity",
-    "bidirectional",
+    "manual-wind",
   ];
   const failedBehavior = requiredBehavior.filter(
     (name) => assembly.behaviorChecks?.[name] !== true,
@@ -1474,7 +1310,7 @@ export async function verifyAssembly(oc, assembly, options = {}) {
       name: "Dynamic motion & sweeps",
       status: l5Status,
       detail: runDynamic
-        ? `${poseReports.filter((p) => p.status === "pass").length}/${poseReports.length} poses (escapement, rotor, keyless, train, Magic Lever & calendar)`
+        ? `${poseReports.filter((p) => p.status === "pass").length}/${poseReports.length} poses (escapement, keyless, train & manual wind)`
         : "Not run",
     },
     {

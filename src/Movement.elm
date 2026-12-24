@@ -15,7 +15,7 @@ import Winding
 springProfile reserve =
     let
         p =
-            Mainspring.pack Mainspring.seiko7009 reserve
+            Mainspring.pack Mainspring.seiko6100 reserve
     in
     E.object
         [ ( "turns", E.float p.turns )
@@ -99,13 +99,11 @@ pose p physics input crown =
             [ ( "hours", -clock * tau / 43200 )
             , ( "minutes", -clock * tau / 3600 )
             , ( "seconds", -trainClock * tau / 60 )
-            , ( "day", display.dayWheel * tau / 14 )
-            , ( "date", -display.dateWheel * tau / 31 )
             ]
     in
     E.object
         [ ( "cad", CadScene.motion regulator input crown )
         , ( "angles", E.object (List.map (Tuple.mapSecond E.float) angles) )
         , ( "springPack", springPack (physics.reserve / Dynamics.capacity) )
-        , ( "visibility", E.object [ ( "dial", E.bool (crown.cover == Crown.Dial) ), ( "pointers", E.bool (crown.cover == Crown.Dial) ), ( "day", E.bool (crown.cover /= Crown.Works && crown.cover /= Crown.Driver) ) ] )
+        , ( "visibility", E.object [ ( "dial", E.bool (crown.cover == Crown.Dial) ), ( "pointers", E.bool (crown.cover == Crown.Dial) ) ] )
         ]

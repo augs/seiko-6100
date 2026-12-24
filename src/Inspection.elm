@@ -330,9 +330,6 @@ update msg s =
                         "keyless" ->
                             keylessParts
 
-                        "guard" ->
-                            "date-dial-guard"
-
                         "plate" ->
                             "main-plate,lower-diashock-spring,eccentric-dial-pins"
 
@@ -346,7 +343,7 @@ update msg s =
                             "main-plate,lower-diashock-spring"
 
                         "click" ->
-                            "barrel-complete,ratchet-wheel,ratchet-screw,click-assembly,train-bridge"
+                            "barrel-complete,ratchet-wheel,crown-wheel,ratchet-screw,click-assembly,train-bridge"
 
                         "lid" ->
                             "barrel-complete"
@@ -434,7 +431,7 @@ update msg s =
 
 
 keylessParts =
-    "winding-stem,crown-cap,crown-gasket,clutch-wheel,yoke,setting-lever,setting-lever-spring,day-corrector,day-return-springs,cannon-pinion,minute-wheel,hour-wheel"
+    "winding-stem,crown-cap,crown-gasket,clutch-wheel,yoke,setting-lever,setting-lever-spring,cannon-pinion,minute-wheel,hour-wheel"
 
 
 stemEvent : D.Decoder Msg
@@ -1014,10 +1011,9 @@ partsTab s =
         , div [ class "segmented part-filter" ]
             [ subsystemPill "All" ""
             , subsystemPill "Escapement" "escape-wheel,pallet-fork,pallet-cock,pallet-screws,balance-complete,balance-cock,balance-screw,stud-screw,upper-diashock-spring,lower-diashock-spring"
-            , subsystemPill "Train" "barrel-complete,center-wheel,center-cock,center-screw,third-wheel,fourth-wheel,train-bridge,train-screws,ratchet-wheel,ratchet-screw,click-assembly"
-            , subsystemPill "Auto" "first-reduction,first-reduction-holder,magic-lever,second-reduction,second-reduction-screw,oscillating-weight"
+            , subsystemPill "Train" "barrel-complete,center-wheel,center-cock,center-screw,third-wheel,fourth-wheel,train-bridge,train-screws,ratchet-wheel,crown-wheel,ratchet-screw,click-assembly"
             , subsystemPill "Keyless" keylessParts
-            , subsystemPill "Calendar" "intermediate-date,date-driving-wheel,driver-screw,date-dial,date-jumper,day-disk-star,day-snap,dial-holding-ring,date-dial-guard,guard-screws,day-jumper,day-corrector,day-return-springs,eccentric-dial-pins,dial-feet"
+            , subsystemPill "Dial" "dial-holding-ring,eccentric-dial-pins,dial-feet"
             ]
         , div [ class "part-cards" ] (List.map partItem visibleParts)
         ]
@@ -1033,11 +1029,11 @@ picker s =
         SetFocus
         s.focus
         [ ( "", [ ( "full", "Full movement" ) ] )
-        , ( "Main plate", [ ( "plate", "Plate" ), ( "dial-feet", "Dial feet" ), ( "screw", "012 066 screw" ) ] )
+        , ( "Main plate", [ ( "plate", "Plate" ), ( "dial-feet", "Dial feet" ), ( "screw", "022 468 screw" ) ] )
         , ( "Barrel", [ ( "barrel", "Barrel & ratchet" ), ( "lid", "Open barrel" ), ( "click", "Click" ) ] )
         , ( "Train & escapement", [ ( "train", "Going train" ), ( "escape", "Escape pivot" ), ( "fork", "Fork pivot" ), ( "balance", "Balance pivot" ) ] )
         , ( "Diashock", [ ( "shock", "Upper Diashock" ), ( "shock-dial", "Lower Diashock" ) ] )
-        , ( "Dial side", [ ( "keyless", "Keyless works" ), ( "guard", "Date guard" ) ] )
+        , ( "Dial side", [ ( "keyless", "Keyless works" ) ] )
         ]
 
 
@@ -1211,37 +1207,23 @@ crownControls elapsed crownState =
         face =
             Crown.readout elapsed crownState
 
-        locked =
-            crownState.position /= Crown.Time && not (Crown.canCorrect elapsed crownState)
-
         pad n =
             String.padLeft 2 '0' (String.fromInt n)
-
-        weekday =
-            Crown.dayName face.star
 
         detent position label =
             segment (crownState.position == position) (Operate (Crown.Pull position)) label
 
         adjust action label =
-            button [ disabled locked, onClick (Operate action) ] [ text label ]
+            button [ onClick (Operate action) ] [ text label ]
     in
-    [ div [ class "segmented" ] [ detent Crown.In "In", detent Crown.Date "Date", detent Crown.Time "Time" ]
-    , span [ class "readout", A.attribute "aria-live" "polite" ] [ text (weekday ++ " " ++ pad (1 + modBy 31 face.date) ++ " · " ++ pad face.hour ++ ":" ++ pad face.minute) ]
+    [ div [ class "segmented" ] [ detent Crown.In "In (Wind)", detent Crown.Time "Out (Time)" ]
+    , span [ class "readout", A.attribute "aria-live" "polite" ] [ text (pad face.hour ++ ":" ++ pad face.minute) ]
     , div [ class "segmented adjust" ]
         (case crownState.position of
             Crown.In ->
-                [ adjust Crown.Press "Push · day +1" ]
-
-            Crown.Date ->
-                [ adjust Crown.IndexDate "Turn · date +1" ]
+                [ adjust (Crown.WindCrown 1) "Wind +1", adjust (Crown.WindCrown 5) "Wind +5" ]
 
             Crown.Time ->
                 [ adjust (Crown.Turn -60) "−1 h", adjust (Crown.Turn -1) "−1 m", adjust (Crown.Turn 1) "+1 m", adjust (Crown.Turn 60) "+1 h" ]
         )
-    , if locked then
-        span [ class "note wide" ] [ text "Quickset locked 21:00–04:00" ]
-
-      else
-        text ""
     ]

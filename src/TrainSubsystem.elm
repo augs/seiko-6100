@@ -1,8 +1,8 @@
-module TrainSubsystem exposing (centerPin1XY, centerPin2XY, centerScrewPos, clickAbutment, fourthUnderside, locator, locatorRadius, measuredChecks, parts, ratchetTeeth, rules, stackChecks, trainScrewPositions)
+module TrainSubsystem exposing (centerPin1XY, centerPin2XY, centerScrewPos, clickAbutment, diafixAssembly, fourthUnderside, locator, locatorRadius, measuredChecks, parts, ratchetTeeth, rules, stackChecks, trainScrewPositions)
 
 import BridgeSurvey
 import Cad exposing (..)
-import CadFrame exposing (autoXY, backMm, barrelXY, congeArc, escXY, reductionXY, roundedRect, sampleEvery, scaleMm, scalePath, thirdXY, toMm, translatePath)
+import CadFrame exposing (backMm, barrelXY, congeArc, crownXY, escXY, roundedRect, sampleEvery, scaleMm, scalePath, thirdXY, toMm, translatePath)
 import Click
 import Cycloid
 import Geometry exposing (Path, Point, eased, polar, rotatePoint, tau)
@@ -152,6 +152,98 @@ holeJewelSolid lowerCup ( x, y ) zBase outerR boreR height =
         )
 
 
+{-| Seiko Diafix cap jewel (011 206) and brass diamond retainer spring (015 113)
+used on the upper and lower bearings of the third and escape wheels in the
+21-jewel Seiko 6100A.
+-}
+diafixAssembly : Point -> Float -> Float -> Float -> Float -> Float -> Float -> Bool -> List Solid
+diafixAssembly ( x, y ) zFlat capR clipLen clipWid clipH orientation isUpper =
+    let
+        dir =
+            if isUpper then
+                1
+
+            else
+                -1
+
+        capThick =
+            0.095
+
+        capProfile =
+            [ ( 0, zFlat )
+            , ( capR, zFlat )
+            , ( capR, zFlat + dir * 0.025 )
+            , ( capR * 0.85, zFlat + dir * 0.068 )
+            , ( capR * 0.52, zFlat + dir * 0.088 )
+            , ( 0, zFlat + dir * capThick )
+            ]
+
+        capJewel =
+            Paint 0x00E84B8A
+                (Revolve
+                    { x = x
+                    , y = y
+                    , z = 0
+                    , profile =
+                        if isUpper then
+                            capProfile
+
+                        else
+                            List.reverse capProfile
+                    }
+                )
+
+        -- Characteristic Seiko Diafix elongated diamond clip with circular ruby aperture.
+        l =
+            clipLen
+
+        w =
+            clipWid
+
+        diamondOutline =
+            [ ( l, 0 )
+            , ( l * 0.92, w * 0.22 )
+            , ( l * 0.52, w * 0.55 )
+            , ( l * 0.24, w * 0.92 )
+            , ( 0, w )
+            , ( -l * 0.24, w * 0.92 )
+            , ( -l * 0.52, w * 0.55 )
+            , ( -l * 0.92, w * 0.22 )
+            , ( -l, 0 )
+            , ( -l * 0.92, -w * 0.22 )
+            , ( -l * 0.52, -w * 0.55 )
+            , ( -l * 0.24, -w * 0.92 )
+            , ( 0, -w )
+            , ( l * 0.24, -w * 0.92 )
+            , ( l * 0.52, -w * 0.55 )
+            , ( l * 0.92, -w * 0.22 )
+            ]
+
+        aperture =
+            List.range 0 23
+                |> List.map (\i -> polar (capR * 0.62) (tau * toFloat i / 24))
+
+        clipZMin =
+            if isUpper then
+                zFlat + capThick
+
+            else
+                zFlat - capThick - clipH
+
+        brassClip =
+            Paint 0x00D8A648
+                (Transform
+                    { x = x
+                    , y = y
+                    , z = 0
+                    , rz = orientation
+                    , solid = Prism { outline = diamondOutline, holes = [ aperture ], zMin = clipZMin, height = clipH }
+                    }
+                )
+    in
+    [ capJewel, brassClip ]
+
+
 
 -- PART 10: MAINSPRING BARREL COMPLETE (Fig. 44 · 201 024)
 
@@ -169,7 +261,7 @@ barrelCompletePart =
             p.wheel * scaleMm
 
         spec =
-            Mainspring.seiko7009
+            Mainspring.seiko6100
 
         phys =
             Mainspring.compute spec (Mainspring.reserveSeconds spec * 0.75)
@@ -180,14 +272,14 @@ barrelCompletePart =
         rArborHub =
             spec.arborDiameterMm / 2
 
-        -- 84-tooth brass gear flange at bottom of barrel (z = 0.96..1.18 mm, meshes with center 14L pinion!)
+        -- 84-tooth brass gear flange at bottom of barrel (z = 0.96..1.18 mm, meshes with center 12L pinion!)
         gearFlange =
             Paint 0x00DFB054
                 (Cut (Prism { outline = Cycloid.cadOutline Train.barrel.wheel Train.barrel.pinion pitchR, holes = [], zMin = barrelGearZ, height = 0.22 })
                     [ Cylinder { x = 0, y = 0, zMin = 0.92, radius = rInnerWall, height = 0.32, bore = 0 } ]
                 )
 
-        -- Golden brass barrel drum wall & floor (Ø 10.30 mm exact inner cavity!) + brushed steel snap-in lid (z = 0.96..2.00 mm)
+        -- Golden brass barrel drum wall & floor (Ø 9.50 mm exact inner cavity!) + brushed steel snap-in lid (z = 0.96..2.00 mm)
         drumWall =
             Member 44 "drum-wall" (Paint 0x00E8AE50 (Machining.bevelRing ( 0, 0 ) 1.18 rInnerWall 5.48 0.82 0.042))
 
@@ -232,7 +324,7 @@ barrelCompletePart =
                     polar (rArborHub - relief (a + 0.38) - 0.003) a
             in
             Prism
-                { outline = List.map station (List.range 0 96) ++ Geometry.arc 1.86 (rise - 0.38) -0.391 24
+                { outline = List.map station (List.range 0 96) ++ Geometry.arc (rArborHub + 0.16) (rise - 0.38) -0.391 24
                 , holes = []
                 , zMin = 1.02
                 , height = 0.92
@@ -274,7 +366,7 @@ barrelCompletePart =
                     [ AlongX 1.485 (Prism { outline = roundedRect 4 0.47 0.326 0.06, holes = [], zMin = hookBase - 0.05, height = 0.205 }) ]
                 )
 
-        -- Turned hardened steel barrel arbor (Ø 3.40 mm central hub = R_b / 3, integral inner spring hook, square upper ratchet drive!)
+        -- Turned hardened steel barrel arbor (Ø 3.20 mm central hub = R_b / 3, integral inner spring hook, square upper ratchet drive!)
         arbor =
             Revolve
                 { x = 0
@@ -297,7 +389,7 @@ barrelCompletePart =
                     ]
                 }
 
-        -- Integral radial inner spring hook (snag) on the Ø 3.40 mm arbor hub catching the spring's inner eye
+        -- Integral radial inner spring hook (snag) on the Ø 3.20 mm arbor hub catching the spring's inner eye
         arborHook =
             Prism
                 { outline = [ ( hookBase - 0.065, -0.09 ), ( hookBase + 0.091, -0.116 ), ( hookBase + 0.135, -0.145 ), ( hookBase + 0.135, -0.045 ), ( hookBase + 0.074, 0.106 ), ( hookBase - 0.065, 0.13 ) ]
@@ -306,7 +398,7 @@ barrelCompletePart =
                 , height = 0.34
                 }
 
-        -- Machined square ratchet drive (0.76 × 0.76 mm) positively locking 285 013 ratchet wheel
+        -- Machined square ratchet drive (0.76 × 0.76 mm) positively locking 285 613 ratchet wheel
         arborSquare =
             Prism
                 { outline = roundedRect 4 0.76 0.76 0.05
@@ -315,7 +407,7 @@ barrelCompletePart =
                 , height = 0.25
                 }
 
-        -- Tapped internal bore in top of barrel arbor for 012 919 ratchet wheel screw
+        -- Tapped internal bore in top of barrel arbor for 022 380 ratchet wheel screw
         arborScrewHole =
             Cylinder { x = 0, y = 0, zMin = 2.18, radius = 0.3, height = 0.78, bore = 0 }
 
@@ -329,8 +421,8 @@ barrelCompletePart =
                 }
     in
     { id = "barrel-complete"
-    , reference = "201 024"
-    , name = "Mainspring barrel complete (84T · SPRON 100)"
+    , reference = "205 617"
+    , name = "Mainspring barrel complete (84T · 0401525)"
     , catalogueStep = 44
     , material = HardenedSteel
     , solid = solid
@@ -340,13 +432,13 @@ barrelCompletePart =
         , Plane "barrel-lid-top" 2.0
         ]
     , dimensions =
-        [ ( "Barrel tooth count", Documented 84 (TeardownPhoto "84-tooth drum meshing 14-leaf center pinion (6:1)") )
-        , ( "Barrel inner cavity Ø", Documented spec.barrelInnerDiameterMm (PublishedSpec "Seiko 7009 / 7S26 barrel inner Ø 10.30 mm") )
-        , ( "SPRON 100 blade (h × t × L)", Documented spec.lengthMm (PublishedSpec "0.95 × 0.115 × 380 mm Co-Ni-Cr-Mo, E = 220 GPa") )
+        [ ( "Barrel tooth count", Documented 84 (PublishedSpec "Seiko 61A 84-tooth drum meshing 12-leaf center pinion (7:1)") )
+        , ( "Barrel inner cavity Ø", Documented spec.barrelInnerDiameterMm (PublishedSpec "Seiko 6100A / 61A barrel inner Ø 9.50 mm") )
+        , ( "Mainspring 0401525 (h × t × L)", Documented spec.lengthMm (PublishedSpec "1.10 × 0.12 × 320 mm fixed tongue end, E = 220 GPa") )
         , ( "Spring end shoulder", Estimated (relief 0) "Radial stop behind the captive inner end; the hook enters the punched eye" )
-        , ( "Arbor hub Ø (with hook)", Inferred spec.arborDiameterMm "Classic R_b / 3 hub with radial snag & square ratchet drive" )
-        , ( "Plateau torque (SPRON 100)", Inferred phys.plateauTorqueMNm "Euler-Bernoulli strip bending torque (mN·m) with slipping bridle" )
-        , ( "Usable reserve (automatic)", Inferred phys.reserveHours "Derived from 6.54 usable turns × 6 h/turn (84:14 ratio)" )
+        , ( "Arbor hub Ø (with hook)", Inferred spec.arborDiameterMm "Ø 3.20 mm hub with radial snag & square ratchet drive" )
+        , ( "Plateau torque (0401525)", Inferred phys.plateauTorqueMNm "Euler-Bernoulli strip bending torque (mN·m) with fixed tongue end" )
+        , ( "Usable reserve (manual wind)", Inferred phys.reserveHours "Derived from 5.92 usable turns × 7 h/turn (84:12 ratio)" )
         ]
     , color = 0x00A7AEB8
     , pivotX = bx
@@ -355,7 +447,7 @@ barrelCompletePart =
 
 
 
--- PART 11: CENTER WHEEL AND PINION (Fig. 49 · 224 007)
+-- PART 11: CENTER WHEEL AND PINION (Fig. 49 · 224 613)
 
 
 centerWheelPart : Part
@@ -373,7 +465,7 @@ centerWheelPart =
         pinPitchR =
             pBar.pinion * scaleMm
 
-        -- 64-tooth 3-spoke brass center wheel sitting in the deep center recess (z = 0.76..0.91 mm, below barrel!)
+        -- 80-tooth 5-spoke brass center wheel sitting in the deep center recess (z = 0.76..0.91 mm, below barrel!)
         wheel =
             Transform
                 { x = 0
@@ -383,13 +475,13 @@ centerWheelPart =
                 , solid =
                     Prism
                         { outline = Cycloid.cadOutline Train.center.wheel Train.center.pinion wheelPitchR
-                        , holes = crossings 3 wheelPitchR
+                        , holes = crossings 5 wheelPitchR
                         , zMin = centerRimZ
                         , height = centerRimHeight
                         }
                 }
 
-        -- 14-leaf steel center pinion phased via Train.mesh to barrel 84T gear!
+        -- 12-leaf steel center pinion phased via Train.mesh to barrel 84T gear!
         pinion =
             Transform
                 { x = 0
@@ -431,8 +523,8 @@ centerWheelPart =
             Cut (Fuse [ wheel, pinion, arbor ]) [ centerBore ]
     in
     { id = "center-wheel"
-    , reference = "224 007"
-    , name = "Center wheel and pinion (64T / 14L)"
+    , reference = "224 613"
+    , name = "Center wheel and pinion (80T / 12L)"
     , catalogueStep = 49
     , material = GlucydurBrass
     , solid = solid
@@ -442,10 +534,10 @@ centerWheelPart =
         , Plane "center-pinion-midplane" 1.14
         ]
     , dimensions =
-        [ ( "Wheel tooth count", Documented 64 (TeardownPhoto "64T 3-spoke brass wheel") )
-        , ( "Pinion leaf count", Inferred 14 "84:14 = 6:1 barrel-to-center ratio" )
+        [ ( "Wheel tooth count", Documented 80 (PublishedSpec "Seiko 61A 80T 5-spoke brass wheel") )
+        , ( "Pinion leaf count", Documented 12 (PublishedSpec "84:12 = 7:1 barrel-to-center ratio") )
         , ( "Hollow sweep-seconds bore Ø", Estimated 0.3 "Passes Ø 0.19 mm fourth wheel seconds shaft with 0.055 mm clearance" )
-        , ( "Upper journal Ø", Estimated 0.47 "Runs in 122 004 center cock jewel (Ø 0.50 mm bore)" )
+        , ( "Upper journal Ø", Estimated 0.47 "Runs in 122 612 center cock jewel (Ø 0.50 mm bore)" )
         ]
     , color = 0x006F665B
     , pivotX = 0
@@ -519,7 +611,7 @@ centerCockPart =
             Fuse [ body, upperCenterJewel ]
     in
     { id = "center-cock"
-    , reference = "122 004"
+    , reference = "122 612"
     , name = "Center wheel cock"
     , catalogueStep = 48
     , material = NickelSilver
@@ -567,7 +659,7 @@ centerScrewPart =
             Machining.driverSlot centerScrewPos 0 { radius = rHead, width = 0.31 * rHead, face = 1.591, floor = 1.538 }
     in
     { id = "center-screw"
-    , reference = "012 424"
+    , reference = "022 351"
     , name = "Center wheel cock screw"
     , catalogueStep = 47
     , material = HardenedSteel
@@ -605,16 +697,16 @@ thirdWheelPart =
         pinPitchR =
             pCenter.pinion * scaleMm
 
-        -- 75-tooth 3-spoke brass third wheel (z = 1.72..1.86 mm, above center cock & escape blade!)
+        -- 60-tooth 4-spoke brass third wheel (z = 1.72..1.86 mm, above center cock & escape blade!)
         wheel =
             Prism
                 { outline = Cycloid.cadOutline Train.third.wheel Train.third.pinion wheelPitchR
-                , holes = crossings 3 wheelPitchR
+                , holes = crossings 4 wheelPitchR
                 , zMin = 1.72
                 , height = 0.14
                 }
 
-        -- 10-leaf steel third pinion (z = 0.76..0.98 mm, meshes directly with 64T center wheel!)
+        -- 10-leaf steel third pinion (z = 0.76..0.98 mm, meshes directly with 80T center wheel!)
         pinion =
             Prism
                 { outline = Cycloid.cadOutline Train.center.pinion Train.center.wheel pinPitchR
@@ -659,8 +751,8 @@ thirdWheelPart =
             Transform { x = tx, y = ty, z = 0, rz = Train.mesh Train.center 0, solid = Fuse [ Cut wheel [ arbor ], Paint 0x00C6CEDB (Cut pinion [ arbor ]), Member 45 "pivot" (Paint 0x00D8DDE6 arbor) ] }
     in
     { id = "third-wheel"
-    , reference = "231 006"
-    , name = "Third wheel and pinion (75T / 10L)"
+    , reference = "231 617"
+    , name = "Third wheel and pinion (60T / 10L)"
     , catalogueStep = 45
     , material = GlucydurBrass
     , solid = solid
@@ -670,8 +762,8 @@ thirdWheelPart =
         , Plane "third-pinion-midplane" 0.87
         ]
     , dimensions =
-        [ ( "Wheel tooth count", Documented 75 (TeardownPhoto "75T 3-spoke brass third wheel") )
-        , ( "Pinion leaf count", Inferred 10 "64:10 = 6.4:1 center-to-third ratio" )
+        [ ( "Wheel tooth count", Documented 60 (PublishedSpec "Seiko 61A 60T 4-spoke brass third wheel") )
+        , ( "Pinion leaf count", Documented 10 (PublishedSpec "80:10 = 8:1 center-to-third ratio") )
         , ( "Straight pivot Ø", Estimated (2 * rp) "Straight cylindrical pivots with 0.035 mm congé fillets" )
         ]
     , color = 0x00B59B71
@@ -681,7 +773,7 @@ thirdWheelPart =
 
 
 
--- PART 15: FOURTH WHEEL AND PINION (Fig. 43 · 241 010)
+-- PART 15: FOURTH WHEEL AND PINION (Fig. 43 · 241 613)
 
 
 fourthUnderside : Float
@@ -707,7 +799,7 @@ fourthWheelPart =
         pinPitchR =
             pThird.pinion * scaleMm
 
-        -- 84-tooth three-spoke brass fourth wheel phased directly to the 7-leaf escape pinion at lockAngle!
+        -- 96-tooth five-spoke brass fourth wheel phased directly to the 8-leaf escape pinion at lockAngle!
         ( ex, ey ) =
             escXY
 
@@ -726,13 +818,13 @@ fourthWheelPart =
                 , solid =
                     Prism
                         { outline = Cycloid.cadOutline f4.wheel f4.pinion wheelPitchR
-                        , holes = crossings 3 wheelPitchR
+                        , holes = crossings 5 wheelPitchR
                         , zMin = fourthUnderside
                         , height = 0.13
                         }
                 }
 
-        -- 8-leaf steel fourth pinion (z = 1.68..1.90 mm, meshes directly with 75T third wheel!)
+        -- 8-leaf steel fourth pinion (z = 1.68..1.90 mm, meshes directly with 60T third wheel!)
         pinion =
             Transform
                 { x = 0
@@ -779,8 +871,8 @@ fourthWheelPart =
                 }
     in
     { id = "fourth-wheel"
-    , reference = "241 010"
-    , name = "Fourth wheel and pinion (84T / 8L)"
+    , reference = "241 613"
+    , name = "Fourth wheel and pinion (96T / 8L)"
     , catalogueStep = 43
     , material = GlucydurBrass
     , solid = Fuse [ Cut wheel [ arbor ], Paint 0x00C6CEDB (Cut pinion [ arbor ]), Member 43 "pivot" (Paint 0x00D8DDE6 arbor) ]
@@ -790,11 +882,11 @@ fourthWheelPart =
         , Plane "fourth-pinion-midplane" 1.79
         ]
     , dimensions =
-        [ ( "Wheel tooth count", Documented 84 (TeardownPhoto "84T wheel driving 7L escape pinion (12:1)") )
-        , ( "Crossings", Inferred 3 "Three openings on the 17jewels train photograph" )
-        , ( "Pinion leaf count", Inferred 8 "75:8 = 9.375:1 third-to-fourth (6.4 × 9.375 = 60:1 minute-to-second!)" )
+        [ ( "Wheel tooth count", Documented 96 (PublishedSpec "Seiko 61A 96T 5-spoke wheel driving 8L escape pinion (12:1)") )
+        , ( "Crossings", Documented 5 (PublishedSpec "Five spokes on Seiko 61A fourth wheel") )
+        , ( "Pinion leaf count", Documented 8 (PublishedSpec "60:8 = 7.5:1 third-to-fourth (8 × 7.5 = 60:1 minute-to-second)") )
         , ( "Sweep-seconds shaft Ø", Estimated 0.19 "Runs coaxially inside hollow Ø 0.30 mm center wheel bore" )
-        , ( "Upper straight pivot Ø", Estimated (2 * rpUp) "Runs in train bridge fourth-wheel bushing" )
+        , ( "Upper straight pivot Ø", Estimated (2 * rpUp) "Runs in train bridge upper fourth-wheel ruby jewel (011 306)" )
         ]
     , color = 0x00C5A87D
     , pivotX = 0
@@ -803,26 +895,20 @@ fourthWheelPart =
 
 
 
--- PART 16: BARREL AND TRAIN WHEEL BRIDGE (Fig. 38 · 112 143)
+-- PART 16: BARREL AND TRAIN WHEEL BRIDGE (Fig. 38 · 111 614 — manual-wind 21J with Diafix & captive crown wheel boss)
 
 
 trainBridgePart : Part
 trainBridgePart =
     let
-        ( bx, by ) =
-            barrelXY
-
         ( tx, ty ) =
             thirdXY
 
         ( ex, ey ) =
             escXY
 
-        ( ax, ay ) =
-            autoXY
-
-        ( rx, ry ) =
-            reductionXY
+        ( cx, cy ) =
+            crownXY
 
         bridgeOutline =
             Plates.carrierOutline
@@ -848,7 +934,7 @@ trainBridgePart =
                 , height = face - 2.26
                 }
 
-        -- Clearances: barrel arbor bushing, fourth wheel bushing, third jewel seat, escape jewel seat, 3 screw bores
+        -- Clearances: barrel arbor bushing, fourth ruby seat, third/escape Diafix seats, 3 screw bores
         bore ( x, y ) r =
             Cylinder { x = x, y = y, zMin = 2.2, radius = r, height = face - 2.18, bore = 0 }
 
@@ -870,66 +956,28 @@ trainBridgePart =
                 , bore = 0
                 }
 
-        -- Pressed steel bearing post 013 197 for 514 002 second reduction wheel & 012 539 left-hand screw
-        tube013197 =
-            Cylinder { x = rx, y = ry, zMin = 2.62, radius = 0.54, height = 0.56, bore = 0.395 }
-
-        tube013197Tap =
-            Cylinder { x = rx, y = ry, zMin = 2.26, radius = 0.395, height = 0.4, bore = 0 }
-
-        -- The seconds journal stays straight below the recessed rotor seat.
-        rotorPost =
-            Revolve
-                { x = 0
-                , y = 0
-                , z = 0
-                , profile =
-                    [ ( 0.08, face )
-                    , ( 0.91, face )
-                    , ( 0.91, 2.914 )
-                    , ( 0.85, 2.98 )
-                    , ( 0.76, 3.03 )
-                    , ( 0.71, 3.08 )
-                    , ( 0.71, 3.475 )
-                    , ( 0.65, 3.52 )
-                    , ( 0.56, 3.52 )
-                    , ( 0.48, 3.485 )
-                    , ( 0.42, 3.485 )
-                    , ( 0.34, 3.43 )
-                    , ( 0.34, 3.19 )
-                    , ( 0.24, 3.115 )
-                    , ( 0.08, 3.115 )
-                    ]
-                }
-
-        ( gx, gy ) =
-            backMm 161 449
-
-        -- The overhanging flange in the uncovered movement clears the
-        -- reciprocating strip. Only the narrow neck shares its plane.
-        guide =
-            Member 38
-                "bridge-guide"
+        -- Integral captive steel bearing boss & retaining cap for the 34T crown wheel on 111 614
+        crownBoss =
+            Paint 0x008A95A6
                 (Revolve
-                    { x = gx
-                    , y = gy
+                    { x = cx
+                    , y = cy
                     , z = 0
                     , profile =
-                        [ ( 0.19, face )
-                        , ( 0.36, face )
-                        , ( 0.36, 3.23 )
-                        , ( 0.85, 3.23 )
-                        , ( 0.91, 3.29 )
-                        , ( 0.91, 3.405 )
-                        , ( 0.856, 3.46 )
-                        , ( 0.23, 3.46 )
-                        , ( 0.19, 3.42 )
+                        [ ( 0, seat )
+                        , ( 0.96, seat )
+                        , ( 0.96, 2.93 )
+                        , ( 1.24, 2.93 )
+                        , ( 1.24, 2.99 )
+                        , ( 1.18, 3.01 )
+                        , ( 0.35, 3.01 )
+                        , ( 0.3, 2.98 )
+                        , ( 0, 2.98 )
                         ]
                     }
                 )
 
-        -- The photographed straight shoulder crosses the rim in plan.
-        -- Relieve the underside there rather than punching out the edge.
+        -- Relieve underside over the swinging balance rim rather than punching out the edge.
         ( balX, balY ) =
             toMm Layout.balance
 
@@ -955,51 +1003,54 @@ trainBridgePart =
                 ([ undercut ( 381, 111 ) 4.945
                  , undercut ( 427, 183 ) 4.495
                  , underside ( 0, 0 ) [ ( 1.08, 2.29 ), ( 1.23, 2.29 ), ( 1.18, 2.345 ), ( 1.13, 2.345 ) ]
-                 , underside ( 0, 0 ) [ ( 0, 2.29 ), ( 0.39, 2.29 ), ( 0.33, 2.35 ), ( 0.14, 2.35 ), ( 0.08, 2.38 ), ( 0, 2.38 ) ]
                  , underside barrelXY [ ( 0.55, 2.23 ), ( 1.29, 2.23 ), ( 1.29, 2.265 ), ( 1.24, 2.303 ), ( 0.75, 2.303 ), ( 0.61, 2.36 ), ( 0.55, 2.36 ) ]
-                 , underside reductionXY [ ( 0.36, 2.23 ), ( 0.69, 2.23 ), ( 0.66, 2.286 ), ( 0.49, 2.286 ), ( 0.395, 2.35 ), ( 0.36, 2.35 ) ]
+                 , underside crownXY [ ( 0, 2.23 ), ( 0.72, 2.23 ), ( 0.68, 2.286 ), ( 0.45, 2.286 ), ( 0.45, 2.32 ), ( 0, 2.32 ) ]
                  , underside ( portX, portY ) [ ( 0.6, 2.22 ), ( 1.12, 2.22 ), ( 1.06, 2.26 ), ( 0.617, 2.409 ), ( 0.6, 2.409 ) ]
-                 , underside ( gx, gy ) [ ( 0.16, 2.23 ), ( 0.44, 2.23 ), ( 0.38, 2.3 ), ( 0.25, 2.3 ), ( 0.19, 2.34 ), ( 0.16, 2.34 ) ]
                  , bore barrelXY 0.61
-                 , bore ( 0, 0 ) 0.08
+                 , bore ( 0, 0 ) 0.48
                  , bore thirdXY 0.51
                  , bore escXY 0.49
-                 , bore autoXY 0.46
-                 , tube013197Tap
                  , balanceRimClear
                  , recess barrelXY 4.79 seat
-                 , recess reductionXY 3.22 seat
-                 , Cylinder { x = rx, y = ry, zMin = 2.555, radius = 3.22, height = 0.12, bore = 0.76 }
-                 , Cylinder { x = rx, y = ry, zMin = 2.518, radius = 2.38, height = 0.14, bore = 0.76 }
-                 , Cylinder { x = rx, y = ry, zMin = 2.491, radius = 1.49, height = 0.17, bore = 0.76 }
+                 , recess crownXY 3.12 seat
                  , recess barrelXY 1.37 2.582
                  , recess barrelXY 0.95 2.525
-                 , recess thirdXY 0.63 2.54
-                 , recess escXY 0.64 2.545
-                 , recess autoXY 1.38 2.535
-                 , bore ( gx, gy ) 0.19
+                 , recess ( 0, 0 ) 0.62 2.58
+                 , recess thirdXY 0.78 2.58
+                 , recess thirdXY 0.54 2.5
+                 , recess escXY 0.76 2.56
+                 , recess escXY 0.52 2.48
                  ]
                     ++ List.map screwClear trainScrewPositions
                     ++ List.map leadIn trainScrewPositions
                     ++ List.map (\p -> recess p 0.81 seat) trainScrewPositions
                 )
 
-        -- Pressed upper ruby jewels: 011 532 (third), 011 528 (escape), 011 162 (first reduction)
+        -- Pressed upper ruby jewels: 011 306 (fourth), 011 532 (third + Diafix), 011 528 (escape + Diafix)
+        upperFourthJewel =
+            holeJewelSolid True ( 0, 0 ) 2.31 0.48 0.08 0.2
+
         upperThirdJewel =
             holeJewelSolid True thirdXY 2.28 0.51 0.075 0.2
 
         upperEscJewel =
             holeJewelSolid True escXY 2.26 0.49 0.063 0.19
 
-        upperAutoJewel =
-            holeJewelSolid True autoXY 2.26 0.46 0.19 0.19
-
         solid =
-            Fuse [ body, tube013197, rotorPost, guide, upperThirdJewel, upperEscJewel, upperAutoJewel ]
+            Fuse
+                ([ body
+                 , crownBoss
+                 , upperFourthJewel
+                 , upperThirdJewel
+                 , upperEscJewel
+                 ]
+                    ++ diafixAssembly thirdXY 2.5 0.46 0.72 0.44 0.06 (degrees 35) True
+                    ++ diafixAssembly escXY 2.48 0.44 0.7 0.42 0.06 (degrees -25) True
+                )
     in
     { id = "train-bridge"
-    , reference = "112 143"
-    , name = "Barrel & train wheel bridge"
+    , reference = "111 614"
+    , name = "Barrel & train wheel bridge (manual wind)"
     , catalogueStep = 38
     , material = NickelSilver
     , solid = solid
@@ -1010,14 +1061,15 @@ trainBridgePart =
         , Plane "top-plane" face
         , Axis "upper-escape-jewel" ( ex, ey, 0 ) ( 0, 0, 1 )
         , Axis "upper-third-jewel" ( tx, ty, 0 ) ( 0, 0, 1 )
+        , Axis "crown-wheel-post" ( cx, cy, 0 ) ( 0, 0, 1 )
         ]
     , dimensions =
-        [ ( "Rim overhang thickness", Inferred (face - 2.73) "Underside relief above the 310 020 rim" )
-        , ( "Guide flange Ø", Inferred 1.82 "Circular fitting beside the pawl on the 17jewels uncovered movement" )
-        , ( "Bridge web thickness", Estimated (face - 2.26) "Supports barrel, fourth, third, and upper escape bearings" )
-        , ( "Upper escape jewel bore Ø (011 528)", Inferred 0.126 "0.008 mm radial sideshake on 251 012 upper pivot" )
-        , ( "Upper third jewel bore Ø (011 532)", Inferred 0.15 "0.010 mm radial sideshake on 231 006 upper pivot" )
-        , ( "Top plane datum", Inferred face "Level engraved land above the recessed ratchet seat" )
+        [ ( "Bridge web thickness", Estimated (face - 2.26) "Clean manual-wind bridge with no automatic rotor post" )
+        , ( "Upper fourth jewel bore Ø (011 306)", Inferred 0.16 "0.015 mm radial sideshake on 241 613 upper pivot" )
+        , ( "Upper escape jewel bore Ø (011 528 · Diafix)", Inferred 0.126 "0.008 mm radial sideshake with 011 206 cap jewel & 015 113 spring" )
+        , ( "Upper third jewel bore Ø (011 532 · Diafix)", Inferred 0.15 "0.010 mm radial sideshake with 011 206 cap jewel & 015 113 spring" )
+        , ( "Captive crown-wheel boss Ø", Inferred 1.92 "Retains captive 34T crown wheel meshing the 52T ratchet wheel" )
+        , ( "Top plane datum", Inferred face "Level engraved land (SEIKO · 6100A · 21 JEWELS · JAPAN)" )
         ]
     , color = 0x00A1A8B4
     , pivotX = 0
@@ -1064,7 +1116,7 @@ trainScrewsPart =
             Cut body [ slotCut ]
     in
     { id = "train-screws"
-    , reference = "012 420"
+    , reference = "022 271"
     , name = "Train bridge screws (3 pcs)"
     , catalogueStep = 37
     , material = HardenedSteel
@@ -1081,7 +1133,7 @@ trainScrewsPart =
 
 
 
--- PART 18: RATCHET WHEEL (Fig. 36 · 285 013)
+-- PART 18: RATCHET WHEEL (Fig. 36 · 285 613 · 52T)
 
 
 ratchetTeeth =
@@ -1125,8 +1177,8 @@ ratchetWheelPart =
             Transform { x = bx, y = by, z = 0, rz = Train.mesh Train.barrel 0, solid = Cut disc [ arborHole, Cylinder { x = 0, y = 0, zMin = 2.875, radius = 1.85, height = 0.04, bore = 1.48 } ] }
     in
     { id = "ratchet-wheel"
-    , reference = "285 013"
-    , name = "Ratchet wheel (62T)"
+    , reference = "285 613"
+    , name = "Ratchet wheel (52T)"
     , catalogueStep = 36
     , material = HardenedSteel
     , solid = solid
@@ -1135,8 +1187,8 @@ ratchetWheelPart =
         , Plane "ratchet-top" 2.9
         ]
     , dimensions =
-        [ ( "Ratchet tooth count", Documented (toFloat Train.winding.pinion) (TeardownPhoto "62 rounded teeth on the barrel arbor") )
-        , ( "Outer diameter", Inferred (2 * rOuter) "Matches reduction wheel pitch center" )
+        [ ( "Ratchet tooth count", Documented (toFloat Train.winding.pinion) (PublishedSpec "Seiko 61A 52-tooth ratchet wheel on barrel arbor") )
+        , ( "Outer diameter", Inferred (2 * rOuter) "Meshes with captive 34T crown wheel at 7.191 mm center distance" )
         , ( "Thickness", Estimated 0.24 "z = 2.66..2.90 mm above train bridge" )
         ]
     , color = 0x00C2C8D2
@@ -1146,7 +1198,76 @@ ratchetWheelPart =
 
 
 
--- PART 19: RATCHET WHEEL SCREW (Fig. 35 · 012 919 — wide thin brim + domed slotted boss!)
+-- PART 18B: CAPTIVE CROWN WHEEL (Fig. 39 · 111 614 · 34T)
+
+
+crownWheelPart : Part
+crownWheelPart =
+    let
+        ( bx, by ) =
+            barrelXY
+
+        ( cx, cy ) =
+            crownXY
+
+        pWind =
+            Train.pitch Train.winding
+
+        rOuter =
+            pWind.wheel * scaleMm + 0.12
+
+        line =
+            atan2 (cy - by) (cx - bx)
+
+        ratchetRz =
+            Train.mesh Train.barrel 0
+
+        -- Phase the 34T crown wheel so a crown gullet meets a 52T ratchet tooth along the center line.
+        crownRz =
+            line + pi + ((line - ratchetRz) * toFloat Train.winding.pinion / tau - 0.33 - 0.83) * (tau / toFloat Train.winding.wheel)
+
+        disc =
+            Prism
+                { outline = ratchetOutline Train.winding.wheel rOuter
+                , holes = []
+                , zMin = 2.66
+                , height = 0.24
+                }
+
+        -- Central bearing bore (R = 0.98 mm) running around the 111 614 captive bridge boss (R = 0.96 mm -> 20 µm clearance).
+        bearingBore =
+            Cylinder { x = 0, y = 0, zMin = 2.6, radius = 0.98, height = 0.36, bore = 0 }
+
+        topGroove =
+            Cylinder { x = 0, y = 0, zMin = 2.875, radius = 1.92, height = 0.04, bore = 1.56 }
+
+        solid =
+            Transform { x = cx, y = cy, z = 0, rz = crownRz, solid = Cut disc [ bearingBore, topGroove ] }
+    in
+    { id = "crown-wheel"
+    , reference = "111 614"
+    , name = "Captive crown wheel (34T)"
+    , catalogueStep = 39
+    , material = HardenedSteel
+    , solid = solid
+    , datums =
+        [ Axis "crown-wheel-axis" ( cx, cy, 0 ) ( 0, 0, 1 )
+        , Plane "crown-wheel-top" 2.9
+        ]
+    , dimensions =
+        [ ( "Crown wheel tooth count", Documented (toFloat Train.winding.wheel) (PublishedSpec "Seiko 61A 34-tooth captive crown wheel on 111 614 bridge") )
+        , ( "Outer diameter", Inferred (2 * rOuter) "34:52 pitch mesh with 285 613 ratchet wheel" )
+        , ( "Bearing bore Ø", Estimated 1.96 "0.020 mm radial running clearance on 111 614 captive boss" )
+        , ( "Thickness", Estimated 0.24 "Coplanar with 285 613 ratchet wheel (z = 2.66..2.90 mm)" )
+        ]
+    , color = 0x00C2C8D2
+    , pivotX = cx
+    , pivotY = cy
+    }
+
+
+
+-- PART 19: RATCHET WHEEL SCREW (Fig. 35 · 022 380 — wide thin brim + domed slotted boss!)
 
 
 ratchetScrewPart : Part
@@ -1167,7 +1288,7 @@ ratchetScrewPart =
         rBoss =
             1.29
 
-        -- Washer and boss radii scale from the 62-tooth rim in the uncovered back.
+        -- Washer and boss radii scale from the ratchet rim in the uncovered back.
         body =
             Revolve
                 { x = bx
@@ -1192,7 +1313,7 @@ ratchetScrewPart =
             Machining.driverSlot barrelXY (Layout.orientation - degrees 69) { radius = rBoss, width = 0.31, face = 3.2, floor = 2.991 }
     in
     { id = "ratchet-screw"
-    , reference = "012 919"
+    , reference = "022 380"
     , name = "Ratchet wheel screw (wide brim)"
     , catalogueStep = 35
     , material = HardenedSteel
@@ -1201,7 +1322,7 @@ ratchetScrewPart =
     , dimensions =
         [ ( "Wide washer brim Ø", Inferred (2 * rBrim) "Washer is about half the ratchet diameter in the back photograph" )
         , ( "Domed boss Ø", Inferred (2 * rBoss) "Slotted central dome, about 58% of the washer diameter" )
-        , ( "Head top height", Inferred 3.2 "Clears automatic oscillating weight comfortably" )
+        , ( "Head top height", Inferred 3.2 "Low-profile manual-wind barrel screw" )
         ]
     , color = 0x006A85B0
     , pivotX = bx
@@ -1327,7 +1448,7 @@ clickAssemblyPart =
             toMm Click.socket
     in
     { id = "click-assembly"
-    , reference = "381 004"
+    , reference = "382 612"
     , name = "Click (vertical spring-steel leaf)"
     , catalogueStep = 42
     , material = HardenedSteel
@@ -1344,7 +1465,7 @@ clickAssemblyPart =
 
 
 
--- ALL 11 M2 GOING TRAIN & BARREL PARTS
+-- ALL 12 M2 GOING TRAIN & BARREL PARTS
 
 
 parts : List Part
@@ -1358,6 +1479,7 @@ parts =
     , trainBridgePart
     , trainScrewsPart
     , ratchetWheelPart
+    , crownWheelPart
     , ratchetScrewPart
     , clickAssemblyPart
     ]
@@ -1371,66 +1493,70 @@ rules : List MatingRule
 rules =
     [ -- Bearings & running clearances
       { partA = "main-plate", partB = "barrel-complete", kind = RunningClearance { minMm = 0.005, maxMm = 0.05 }, description = "Lower barrel arbor journal in main plate bearing" }
-    , { partA = "train-bridge", partB = "barrel-complete", kind = RunningClearance { minMm = 0.005, maxMm = 0.05 }, description = "Upper barrel arbor journal in 112 143 train bridge bushing" }
+    , { partA = "train-bridge", partB = "barrel-complete", kind = RunningClearance { minMm = 0.005, maxMm = 0.05 }, description = "Upper barrel arbor journal in 111 614 train bridge bushing" }
+    , { partA = "train-bridge", partB = "crown-wheel", kind = RunningClearance { minMm = 0.005, maxMm = 0.04 }, description = "Captive 34T crown wheel running on 111 614 bridge boss" }
     , { partA = "main-plate", partB = "center-wheel", kind = RunningClearance { minMm = 0.005, maxMm = 0.04 }, description = "Lower center arbor journal in main plate jewel" }
-    , { partA = "center-cock", partB = "center-wheel", kind = RunningClearance { minMm = 0.005, maxMm = 0.035 }, description = "Upper center arbor journal in 122 004 ruby jewel" }
-    , { partA = "main-plate", partB = "third-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Lower third wheel straight pivot in main plate jewel" }
-    , { partA = "train-bridge", partB = "third-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper third wheel straight pivot in 112 143 jewel (011 532)" }
-    , { partA = "train-bridge", partB = "fourth-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper fourth wheel straight pivot in 112 143 bushing" }
-    , { partA = "train-bridge", partB = "escape-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper 251 012 escape pivot in 112 143 jewel (011 528)" }
+    , { partA = "center-cock", partB = "center-wheel", kind = RunningClearance { minMm = 0.005, maxMm = 0.035 }, description = "Upper center arbor journal in 122 612 ruby jewel" }
+    , { partA = "main-plate", partB = "third-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Lower third wheel straight pivot in main plate Diafix jewel" }
+    , { partA = "train-bridge", partB = "third-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper third wheel straight pivot in 111 614 Diafix jewel (011 532)" }
+    , { partA = "train-bridge", partB = "fourth-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper fourth wheel straight pivot in 111 614 ruby jewel (011 306)" }
+    , { partA = "train-bridge", partB = "escape-wheel", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper 251 613 escape pivot in 111 614 Diafix jewel (011 528)" }
     , { partA = "center-wheel", partB = "fourth-wheel", kind = RunningClearance { minMm = 0.02, maxMm = 0.08 }, description = "Fourth wheel sweep-seconds shaft coaxial inside hollow center arbor" }
 
     -- Fixed mechanical joints
-    , { partA = "main-plate", partB = "center-cock", kind = FixedJoint, description = "122 004 center wheel cock seated on main plate" }
-    , { partA = "center-cock", partB = "center-screw", kind = FixedJoint, description = "012 424 screw clamping 122 004 center cock" }
-    , { partA = "main-plate", partB = "center-screw", kind = FixedJoint, description = "012 424 center cock screw engaged in main plate" }
-    , { partA = "main-plate", partB = "train-bridge", kind = FixedJoint, description = "112 143 train bridge pillars seated on main plate" }
-    , { partA = "train-bridge", partB = "train-screws", kind = FixedJoint, description = "012 420 bridge screws (3 pcs) clamping 112 143" }
-    , { partA = "main-plate", partB = "train-screws", kind = FixedJoint, description = "012 420 bridge screws engaged in main plate" }
-    , { partA = "barrel-complete", partB = "ratchet-wheel", kind = FixedJoint, description = "285 013 ratchet wheel seated on barrel arbor square" }
-    , { partA = "ratchet-wheel", partB = "ratchet-screw", kind = FixedJoint, description = "012 919 wide-brim screw clamping 285 013 ratchet wheel" }
-    , { partA = "barrel-complete", partB = "ratchet-screw", kind = FixedJoint, description = "012 919 threads engaged in barrel arbor bore" }
-    , { partA = "main-plate", partB = "click-assembly", kind = FixedJoint, description = "381 004 shoulders seated over the plate socket" }
+    , { partA = "main-plate", partB = "center-cock", kind = FixedJoint, description = "122 612 center wheel cock seated on main plate" }
+    , { partA = "center-cock", partB = "center-screw", kind = FixedJoint, description = "022 351 screw clamping 122 612 center cock" }
+    , { partA = "main-plate", partB = "center-screw", kind = FixedJoint, description = "022 351 center cock screw engaged in main plate" }
+    , { partA = "main-plate", partB = "train-bridge", kind = FixedJoint, description = "111 614 train bridge pillars seated on main plate" }
+    , { partA = "train-bridge", partB = "train-screws", kind = FixedJoint, description = "022 271 bridge screws (3 pcs) clamping 111 614" }
+    , { partA = "main-plate", partB = "train-screws", kind = FixedJoint, description = "022 271 bridge screws engaged in main plate" }
+    , { partA = "barrel-complete", partB = "ratchet-wheel", kind = FixedJoint, description = "285 613 ratchet wheel seated on barrel arbor square" }
+    , { partA = "ratchet-wheel", partB = "ratchet-screw", kind = FixedJoint, description = "022 380 wide-brim screw clamping 285 613 ratchet wheel" }
+    , { partA = "barrel-complete", partB = "ratchet-screw", kind = FixedJoint, description = "022 380 threads engaged in barrel arbor bore" }
+    , { partA = "main-plate", partB = "click-assembly", kind = FixedJoint, description = "382 612 shoulders seated over the plate socket" }
     , { partA = "train-bridge", partB = "click-assembly", kind = MustNotTouch { minClearanceMm = 0.015 }, description = "Spring passes beneath the bridge and rises outside its edge" }
 
-    -- Gear train meshing pairs (exact pitch engagement)
-    , { partA = "barrel-complete", partB = "center-wheel", kind = SlidingContact, description = "84T barrel drum meshing 14L center pinion (6:1)" }
-    , { partA = "center-wheel", partB = "third-wheel", kind = SlidingContact, description = "64T center wheel meshing 10L third pinion (6.4:1)" }
-    , { partA = "third-wheel", partB = "fourth-wheel", kind = SlidingContact, description = "75T third wheel meshing 8L fourth pinion (9.375:1)" }
-    , { partA = "fourth-wheel", partB = "escape-wheel", kind = SlidingContact, description = "84T fourth wheel meshing 7L escape pinion (12:1)" }
-    , { partA = "ratchet-wheel", partB = "click-assembly", kind = SlidingContact, description = "381 004 click nose engaging 62T ratchet wheel teeth" }
+    -- Gear train & manual-winding meshing pairs (exact pitch engagement)
+    , { partA = "barrel-complete", partB = "center-wheel", kind = SlidingContact, description = "84T barrel drum meshing 12L center pinion (7:1)" }
+    , { partA = "center-wheel", partB = "third-wheel", kind = SlidingContact, description = "80T center wheel meshing 10L third pinion (8:1)" }
+    , { partA = "third-wheel", partB = "fourth-wheel", kind = SlidingContact, description = "60T third wheel meshing 8L fourth pinion (7.5:1)" }
+    , { partA = "fourth-wheel", partB = "escape-wheel", kind = SlidingContact, description = "96T fourth wheel meshing 8L escape pinion (12:1)" }
+    , { partA = "crown-wheel", partB = "ratchet-wheel", kind = SlidingContact, description = "34T captive crown wheel meshing 52T ratchet wheel (285 613)" }
+    , { partA = "ratchet-wheel", partB = "click-assembly", kind = SlidingContact, description = "382 612 click nose engaging 52T ratchet wheel teeth" }
 
     -- Key vertical & radial clearances (must never touch)
-    , { partA = "barrel-complete", partB = "center-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Barrel drum clears 122 004 center wheel cock" }
+    , { partA = "barrel-complete", partB = "center-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Barrel drum clears 122 612 center wheel cock" }
     , { partA = "barrel-complete", partB = "fourth-wheel", kind = MustNotTouch { minClearanceMm = 0.03 }, description = "Barrel lid clears fourth wheel underside" }
     , { partA = "barrel-complete", partB = "third-wheel", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Barrel drum clears third wheel" }
     , { partA = "barrel-complete", partB = "click-assembly", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Leaf clears the barrel lid beneath the train bridge" }
+    , { partA = "crown-wheel", partB = "train-screws", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Captive 34T crown wheel clears 022 271 bridge screws" }
+    , { partA = "crown-wheel", partB = "click-assembly", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Captive 34T crown wheel clears 382 612 click spring" }
     , { partA = "center-cock", partB = "third-wheel", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Center cock top (1.52 mm) clears third wheel blade (1.72 mm)" }
     , { partA = "center-screw", partB = "third-wheel", kind = MustNotTouch { minClearanceMm = 0.03 }, description = "Center cock screw head (1.591 mm) clears third wheel (1.72 mm)" }
     , { partA = "third-wheel", partB = "escape-wheel", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "Third wheel blade (1.72 mm) clears escape wheel blade (1.66 mm)" }
-    , { partA = "fourth-wheel", partB = "pallet-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Fourth wheel outer teeth clear 161 004 pallet cock" }
+    , { partA = "fourth-wheel", partB = "pallet-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Fourth wheel outer teeth clear 161 805 pallet cock" }
     , { partA = "fourth-wheel", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "Fourth wheel teeth pass above the swinging balance rim" }
     , { partA = "third-wheel", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Third wheel (1.86 mm) clears swinging balance rim & rollers" }
     , { partA = "center-wheel", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Center wheel clears balance complete" }
     , { partA = "center-cock", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Center wheel cock clears swinging balance rim & rollers" }
     , { partA = "barrel-complete", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.1 }, description = "Mainspring barrel clears balance complete" }
-    , { partA = "train-bridge", partB = "pallet-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "112 143 train bridge clears 161 004 pallet cock" }
-    , { partA = "train-bridge", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "112 143 train bridge clears swinging balance wheel rim" }
-    , { partA = "train-bridge", partB = "balance-cock", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "112 143 train bridge clears 171 022 balance cock across bridge seam" }
-    , { partA = "train-bridge", partB = "ratchet-wheel", kind = MustNotTouch { minClearanceMm = 0.03 }, description = "Ratchet wheel (2.66 mm) runs cleanly above 112 143 bridge (2.62 mm)" }
+    , { partA = "train-bridge", partB = "pallet-cock", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "111 614 train bridge clears 161 805 pallet cock" }
+    , { partA = "train-bridge", partB = "balance-complete", kind = MustNotTouch { minClearanceMm = 0.05 }, description = "111 614 train bridge clears swinging balance wheel rim" }
+    , { partA = "train-bridge", partB = "balance-cock", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "111 614 train bridge clears 171 524 balance cock across bridge seam" }
+    , { partA = "train-bridge", partB = "ratchet-wheel", kind = MustNotTouch { minClearanceMm = 0.03 }, description = "Ratchet wheel (2.66 mm) runs cleanly above 111 614 bridge (2.62 mm)" }
     ]
 
 
 stackChecks : List StackCheck
 stackChecks =
-    [ { id = "barrel-center-z", name = "Center wheel to barrel floor Z gap", actualMm = barrelGearZ - (centerRimZ + centerRimHeight), minMm = 0.03, maxMm = 0.3, provenance = "Inferred", note = "64T center wheel runs cleanly beneath 84T barrel drum" }
+    [ { id = "barrel-center-z", name = "Center wheel to barrel floor Z gap", actualMm = barrelGearZ - (centerRimZ + centerRimHeight), minMm = 0.03, maxMm = 0.3, provenance = "Inferred", note = "80T center wheel runs cleanly beneath 84T barrel drum" }
     ]
 
 
 measuredChecks : List MeasuredCheck
 measuredChecks =
-    [ { id = "barrel-fourth-z", name = "Barrel lid to fourth wheel clearance", measure = Gap "barrel-complete" "fourth-wheel", minMm = 0.025, maxMm = 0.25, provenance = "Inferred", note = "84T fourth wheel sweeps over closed brushed barrel lid" }
-    , { id = "cock-third-z", name = "Center cock screw to third wheel clearance", measure = Gap "center-screw" "third-wheel", minMm = 0.025, maxMm = 0.25, provenance = "Estimated", note = "75T third wheel clears 122 004 screw head" }
-    , { id = "third-esc-z", name = "Escape blade to third wheel clearance", measure = Gap "escape-wheel" "third-wheel", minMm = 0.03, maxMm = 0.9, provenance = "Inferred", note = "75T third wheel clears lowered 15T steel escape wheel blade" }
-    , { id = "ratchet-bridge-z", name = "Train bridge to ratchet wheel clearance", measure = Gap "train-bridge" "ratchet-wheel", minMm = 0.025, maxMm = 0.2, provenance = "Estimated", note = "285 013 ratchet runs smoothly above 112 143 bridge" }
+    [ { id = "barrel-fourth-z", name = "Barrel lid to fourth wheel clearance", measure = Gap "barrel-complete" "fourth-wheel", minMm = 0.025, maxMm = 0.25, provenance = "Inferred", note = "96T fourth wheel sweeps over closed brushed barrel lid" }
+    , { id = "cock-third-z", name = "Center cock screw to third wheel clearance", measure = Gap "center-screw" "third-wheel", minMm = 0.025, maxMm = 0.25, provenance = "Estimated", note = "60T third wheel clears 122 612 screw head" }
+    , { id = "third-esc-z", name = "Escape blade to third wheel clearance", measure = Gap "escape-wheel" "third-wheel", minMm = 0.03, maxMm = 0.9, provenance = "Inferred", note = "60T third wheel clears lowered 15T steel escape wheel blade" }
+    , { id = "ratchet-bridge-z", name = "Train bridge to ratchet wheel clearance", measure = Gap "train-bridge" "ratchet-wheel", minMm = 0.025, maxMm = 0.2, provenance = "Estimated", note = "285 613 ratchet runs smoothly above 111 614 bridge" }
     ]

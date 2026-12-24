@@ -1,50 +1,17 @@
 import assert from "node:assert/strict";
 import initOC from "replicad-opencascadejs";
-import { contact, nearest } from "./profile.mjs";
+import { contact } from "./profile.mjs";
 import { ratchetCycle } from "./ratchet.mjs";
 import { bladePoint } from "./service.mjs";
 import { windingLift } from "../src/cad-meshes.js";
 import { buildSolid, measureVolume, rotateShapeAroundZ } from "./kernel.mjs";
 
-// Service manual p. 5: register the actual holes and weight profile,
-// independently of the angle chosen by the viewport action.
-function checkTiming(assembly, fitting) {
+function checkBalanceCock(assembly) {
   const part = (id) => assembly.parts.find((p) => p.id === id);
-  const { motions } = fitting;
-  const rotate = ([x, y], angle) => [
-    x * Math.cos(angle) - y * Math.sin(angle),
-    x * Math.sin(angle) + y * Math.cos(angle),
-  ];
-  const center = (outline) =>
-    outline.reduce(
-      ([x, y], [u, v]) => [x + u / outline.length, y + v / outline.length],
-      [0, 0],
-    );
-  function aligned([x, y], [u, v], label) {
-    assert.ok(x * u + y * v > 0 && Math.abs(x * v - y * u) < 1e-6, label);
-  }
-  const first = part("first-reduction");
   const plate = part("main-plate");
   const seat = plate.datums.find((d) => d.name === "bridge-seat").z;
   const cock = part("balance-cock");
   const body = cock.solid.items[0];
-  const face = body.base.items[0].outline;
-  const shoulder = face.some(([x, y], i) => {
-    const [u, v] = face[(i + 1) % face.length];
-    const length = Math.hypot(u - x, v - y);
-    if (length < 6) return false;
-    const normal = (p) =>
-      ((p.pivotX - x) * (v - y) - (p.pivotY - y) * (u - x)) / length;
-    return (
-      normal(cock) * normal(first) < 0 &&
-      Math.abs(Math.abs(normal(first)) - 3.225) < 0.01 &&
-      Math.abs(Math.abs(normal(cock)) - 1.651) < 0.01
-    );
-  });
-  assert.ok(
-    shoulder,
-    "Missing straight tangent between cock and reduction wheel",
-  );
   const strokes = body.tools.filter(
     (t) => t.op === "transform" && t.solid.op === "prism",
   );
@@ -104,32 +71,6 @@ function checkTiming(assembly, fitting) {
     bore?.radius > Math.max(...pilot.profile.map(([r]) => r)) &&
       bore.zMin <= seat,
     "Missing balance-cock locating hole",
-  );
-  const hole = first.solid.solid.items[0].solid.holes[1];
-  aligned(
-    rotate(center(hole), first.solid.rz + motions[first.id].radians),
-    [pilot.x - first.pivotX, pilot.y - first.pivotY],
-    "Reduction timing hole misses cock locator",
-  );
-  const weight = part("oscillating-weight").solid.items.find(
-    (i) => i.role === "weight",
-  ).solid.solid;
-  // The two radial ends of the turning tool bound the retained sector.
-  const [origin, left, ...rim] = weight.tools[0].outline;
-  const right = rim.at(-1);
-  assert.equal(Math.hypot(...origin), 0);
-  const bisector = center([left, right]);
-  assert.ok(
-    Math.abs(
-      2 * Math.acos(Math.hypot(...bisector) / Math.hypot(...left)) -
-        (115 * Math.PI) / 180,
-    ) < 1e-6,
-    "Wrong mass sector angle",
-  );
-  aligned(
-    rotate(bisector, motions["oscillating-weight"].radians),
-    part("winding-stem").datums[0].direction,
-    "Rotor midpoint misses stem",
   );
 }
 
@@ -214,10 +155,8 @@ function checkBalanceSweep(oc, parts, inspection) {
 function checkRatchet(assembly, winding) {
   const part = (id) => assembly.parts.find((p) => p.id === id);
   const ratchet = part("ratchet-wheel"),
-    reduction = part("second-reduction"),
     click = part("click-assembly");
   const rim = ratchet.solid.solid.base;
-  const pinion = reduction.solid.solid.base.items[0];
   const blade = click.solid.solid.base.items[1].outline;
   const length = Math.min(...blade.map(([x]) => x));
   const cycle = ratchetCycle(click, ratchet);
@@ -232,43 +171,30 @@ function checkRatchet(assembly, winding) {
   const radii = rim.outline.map(([x, y]) => Math.hypot(x, y));
   const outer = Math.max(...radii);
   const crests = radii.filter((r) => outer - r < 1e-6).length;
-  assert.equal(crests, 62);
+  assert.equal(crests, 52);
   assert.ok(
     radii.filter((r) => outer - r < 0.04).length >= 5 * crests,
     "Narrow ratchet crowns",
   );
-  assert.ok(
-    Math.min(rim.zMin + rim.height, pinion.zMin + pinion.height) -
-      Math.max(rim.zMin, pinion.zMin) >
-      0.2,
-  );
-  for (const { motions } of winding) {
+  // Manual winding: CCW (i < 360) freewheels at 0, CW (i >= 360) advances ratchet at 34:52.
+  for (const [idx, { motions }] of winding.entries()) {
+    const deg = idx - 360;
+    const expected = deg > 0 ? ((deg * Math.PI) / 180) * (34 / 52) : 0;
+    const expectedCrown = deg > 0 ? -((deg * Math.PI) / 180) : 0;
     assert.ok(
-      Math.abs(
-        62 * motions["ratchet-wheel"].radians +
-          15 * motions["second-reduction"].radians,
-      ) < 1e-8,
-      "Ratchet ratio drift",
+      Math.abs(motions["ratchet-wheel"].radians - expected) < 1e-7,
+      `Manual wind ratio drift at ${deg}°`,
     );
-  }
-  let low = Infinity,
-    high = 0;
-  for (let i = 0; i <= 360; i++) {
-    const angle = (-cycle.pitch * i) / 360;
-    const teeth = rim.outline.map((v) => place(ratchet, v, angle));
-    const leaves = pinion.outline.map((v) =>
-      place(reduction, v, (-angle * 62) / 15),
+    assert.ok(
+      Math.abs(motions["crown-wheel"].radians - expectedCrown) < 1e-7,
+      `Crown wheel ratio drift at ${deg}°`,
     );
+    assert.equal(motions["arbor"].radians, motions["ratchet-wheel"].radians);
     assert.equal(
-      contact(teeth, leaves),
-      "clear",
-      "Pinion collides with ratchet at sample " + i,
+      motions["ratchet-screw"].radians,
+      motions["ratchet-wheel"].radians,
     );
-    const gap = nearest(teeth, leaves);
-    low = Math.min(low, gap);
-    high = Math.max(high, gap);
   }
-  assert.ok(low > 0.001 && high < 0.005, `Ratchet gap ${low}–${high} mm`);
   for (let i = 0; i <= 512; i++) {
     const angle = (-cycle.pitch * i) / 256;
     const lift = windingLift(cycle, angle);
@@ -283,14 +209,14 @@ function checkRatchet(assembly, winding) {
     );
   }
   console.log(
-    `Ratchet: 361 pinion positions, ${(low * 1000).toFixed(2)}–${(high * 1000).toFixed(2)} µm gap; 513 click positions.`,
+    "Ratchet: 721 manual-wind samples (34:52) and 513 click positions.",
   );
 }
 
 // The assembly treats each of these groups as one part. Check the
 // internal interfaces separately, including positive stops in both directions.
-export async function checkWinding({ inspection, winding, fitting }) {
-  checkTiming(inspection, fitting);
+export async function checkWinding({ inspection, winding }) {
+  checkBalanceCock(inspection);
   checkRatchet(inspection, winding);
   const oc = await initOC();
   const parts = new Map(inspection.parts.map((p) => [p.id, p.solid]));
@@ -351,128 +277,6 @@ export async function checkWinding({ inspection, winding, fitting }) {
     "Inner tail does not catch the arbor step",
   );
 
-  const rotor = parts.get("oscillating-weight").items;
-  // Before trimming to the sector, the turned blank is the swept volume.
-  const back = rotor.find(
-    (item) => item.role === "weight" && item.solid.solid.op === "cut",
-  );
-  const sweep = buildSolid(oc, back.solid.solid.base);
-  for (const [id, minimum] of [
-    ["balance-cock", 0.08],
-    ["balance-screw", 0.04],
-    ["balance-complete", 0.08],
-    ["stud-screw", 0.04],
-  ]) {
-    const distance = new oc.BRepExtrema_DistShapeShape(
-      sweep,
-      buildSolid(oc, parts.get(id)),
-    );
-    assert.ok(
-      distance.IsDone() && distance.Value() >= minimum,
-      "Rotor underweight fouls " + id,
-    );
-    distance.delete();
-  }
-  const balls = rotor.filter((m) => m.role === "bearing-balls");
-  assert.equal(balls.length, 5);
-  const inner = member(rotor, "bearing-core");
-  const cage = member(rotor, "bearing-cage");
-  const head = member(rotor, "bearing-head");
-  const outer = buildSolid(
-    oc,
-    rotor.find(
-      (s) =>
-        s.op === "paint" &&
-        s.solid.op === "revolve" &&
-        s.solid.x === 0 &&
-        s.solid.y === 0,
-    ),
-  );
-  const shift = (shape, z) => {
-    const t = new oc.gp_Trsf();
-    t.SetTranslation(new oc.gp_Vec(0, 0, z));
-    return new oc.BRepBuilderAPI_Transform(shape, t, false).Shape();
-  };
-  // Insert 511 002 through the bridge before fitting 836 002 from below.
-  const first = parts.get("first-reduction");
-  // Extrude the swept tooth circle past the cock. A static pair check alone
-  // would also pass with the cock overhanging the wheel.
-  const teeth = first.solid.items[0].solid;
-  const envelope = buildSolid(oc, {
-    op: "cylinder",
-    x: first.x,
-    y: first.y,
-    radius: Math.max(...teeth.outline.map((p) => Math.hypot(...p))),
-    zMin: teeth.zMin,
-    height: 2,
-    bore: 0,
-  });
-  const clearance = new oc.BRepExtrema_DistShapeShape(
-    envelope,
-    buildSolid(oc, parts.get("balance-cock")),
-  );
-  assert.ok(
-    clearance.IsDone() && clearance.Value() >= 0.1,
-    "Balance cock obscures first reduction teeth",
-  );
-  clearance.delete();
-  const journal = first.solid.items.find((s) => s.role === "pivot");
-  const jewel = parts
-    .get("train-bridge")
-    .items.find(
-      (s) => s.op === "paint" && s.solid.x === first.x && s.solid.y === first.y,
-    ).solid;
-  const bore = Math.min(...jewel.profile.map(([r]) => r));
-  const top = Math.max(...jewel.profile.map(([, z]) => z));
-  const profile = journal.solid.profile;
-  const radiusAt = (z) => {
-    const i = profile.findIndex(([, h]) => h > z);
-    const [a, lo] = profile[i - 1],
-      [b, hi] = profile[i];
-    return a + ((b - a) * (z - lo)) / (hi - lo);
-  };
-  const passing = profile.filter(([, z]) => z <= top);
-  const gap = bore - Math.max(radiusAt(top), ...passing.map(([r]) => r));
-  assert.ok(
-    gap > 0.004 && gap < 0.025,
-    "First reduction cannot pass the bridge jewel",
-  );
-
-  const holder = parts.get("first-reduction-holder");
-  const clip = buildSolid(oc, holder);
-  const shaft = buildSolid(oc, { ...first, solid: journal });
-  const ruby = buildSolid(oc, jewel);
-  assert.ok(common(shaft, clip) < 1e-8, "Clip binds in arbor groove");
-  for (const dz of [-0.055, 0.055])
-    assert.ok(
-      common(shift(shaft, dz), clip) > 1e-5,
-      "Clip can slip past the arbor shoulder",
-    );
-  assert.ok(
-    common(shift(clip, 0.08), ruby) > 1e-5,
-    "Retainer can pass the upper jewel",
-  );
-  const slotRadius = Math.min(
-    ...holder.solid.outline.map((p) => Math.hypot(...p)),
-  );
-  const throat = Math.min(
-    ...holder.solid.outline.filter(([x]) => x < 0).map(([, y]) => Math.abs(y)),
-  );
-  const mid = holder.solid.zMin + holder.solid.height / 2;
-  const neck = radiusAt(mid);
-  const relief = Math.min(
-    ...holder.solid.outline
-      .filter(([x, y]) => x > Math.abs(y))
-      .map(([x, y]) => Math.hypot(x, y)),
-  );
-  assert.ok(
-    relief > 0.5 && relief < 0.8,
-    "Missing C-clip relief opposite the mouth",
-  );
-  assert.ok(
-    throat < neck && neck - throat < 0.015 && neck < slotRadius,
-    "C-clip must close behind the groove neck",
-  );
   const feet = parts.get("dial-feet").items;
   const pins = parts.get("eccentric-dial-pins").items;
   assert.equal(feet.length, 2);
@@ -503,31 +307,5 @@ export async function checkWinding({ inspection, winding, fitting }) {
         );
       distance.delete();
     }
-  }
-  for (const spec of balls) {
-    const ball = buildSolid(oc, spec);
-    for (const seat of [inner, cage, head, outer])
-      assert.ok(common(ball, seat) < 1e-8, "Bearing interference at rest");
-    assert.ok(
-      common(shift(ball, -0.06), cage) > 1e-5,
-      "Ball can fall through cage",
-    );
-    const lifted = shift(ball, 0.23);
-    assert.ok(
-      common(lifted, head) + common(lifted, outer) > 1e-5,
-      "Ball can escape through race",
-    );
-  }
-  const b = balls[0].solid.solid;
-  const track = Math.hypot(b.x, b.y);
-  const radius = Math.max(...b.profile.map(([r]) => r));
-  for (const { motions } of winding) {
-    const travel = motions["oscillating-weight"].radians;
-    const roll = motions["bearing-balls"].radians;
-    assert.equal(motions["bearing-cage"].radians, roll);
-    assert.ok(
-      Math.abs(2 * track * roll - (track + radius) * travel) < 1e-7,
-      "Ball orbit drift",
-    );
   }
 }

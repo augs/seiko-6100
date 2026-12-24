@@ -6,15 +6,18 @@ module Mainspring exposing
     , pack
     , packRadius
     , reserveSeconds
+    , seiko6100
     , seiko7009
     , torqueCurve
     )
 
-{-| First-principles horological mainspring & barrel physics for the Seiko 7009A.
+{-| First-principles horological mainspring & barrel physics.
 
-Dimensions follow the published Seiko 7009 / 7S26 automatic mainspring
-(`0.95 mm × 0.115 mm × 380 mm` in a `Ø 10.3 mm` inner barrel) wound in
-Seiko's Co-Ni-Cr-Mo alloy (SPRON 100 / Nivaflex class) with a slipping bridle.
+Includes both the Seiko 6100A / Cal. 61A manual-wind mainspring specification
+(`0401525` / `MS-295P`: `1.10 mm × 0.12 mm × 320 mm` in a `Ø 9.5 mm` inner
+barrel with a fixed tongue end, `bridleSlipFactor = 1.0`) and the baseline
+`seiko7009` cavity profile retained until Milestone 2 updates the 61A B-Rep
+barrel solid.
 
 -}
 
@@ -43,6 +46,23 @@ type alias StateMetrics =
     , currentTorqueMNm : Float
     , escapeEnergyPerBeatNJ : Float
     , balanceEnergyPerBeatNJ : Float
+    }
+
+
+{-| Seiko 6100A / Cal. 61A manual-wind mainspring (`0401525` / `MS-295P`).
+Fixed tongue end (`TON`): winds to a positive stop (`bridleSlipFactor = 1.0`).
+-}
+seiko6100 : Spec
+seiko6100 =
+    { youngsModulusGPa = 220.0
+    , heightMm = 1.1
+    , thicknessMm = 0.12
+    , lengthMm = 320.0
+    , barrelInnerDiameterMm = 9.5
+    , arborDiameterMm = 3.2
+    , bridleSlipFactor = 1.0
+    , trainEfficiency = 0.36
+    , escapementEfficiency = 0.68
     }
 
 

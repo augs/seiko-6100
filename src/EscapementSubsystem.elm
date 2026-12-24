@@ -1,14 +1,12 @@
 module EscapementSubsystem exposing (assembly, axisAngle, curbRadiusMm, leverScale, regulatorAngle, sensitivity, studAngle, studRadiusMm)
 
-import AutomaticSubsystem
 import Cad exposing (..)
 import CadDrive
 import CadFrame exposing (backMm, barrelXY, congeArc, escXY, roundedRect, sampleEvery, scaleMm, scalePath, thirdXY, toMm, translatePath)
-import CalendarSubsystem
-import CalendarSurvey
 import Click
 import Contact
 import Cycloid
+import DialMount
 import Diashock
 import Dynamics
 import Geometry exposing (Point, curve, polar, rotatePoint, tau)
@@ -583,9 +581,9 @@ mainPlatePart =
         plateBase =
             Prism { outline = platePerimeter, holes = [], zMin = 0, height = mm plateTopZ }
 
-        -- Milled train-side pockets matching Seiko_7009A_Grundplatine.jpg (barrel well stepped to Ø 12.60 mm for 84T flange)
+        -- Milled train-side barrel pocket widened to Ø 12.80 mm for the 61A 84:12 barrel flange
         barrelWell =
-            Cylinder { x = barX, y = barY, zMin = 0.94, radius = 6.3, height = 1.36, bore = 0 }
+            Cylinder { x = barX, y = barY, zMin = 0.94, radius = 6.4, height = 1.36, bore = 0 }
 
         -- One turning tool cuts the flat bottom and breaks the upper edge.
         -- The centre well opens into lands at several different heights.
@@ -641,8 +639,6 @@ mainPlatePart =
         forkRuby =
             0.42
 
-        automaticRuby =
-            0.36
 
         rubyBore ( x, y ) radius =
             Cylinder { x = x, y = y, zMin = -0.05, radius = radius, height = 1.15, bore = 0 }
@@ -869,7 +865,6 @@ mainPlatePart =
                  , rubyBore ( 0, 0 ) centerRuby
                  , rubyBore thirdXY thirdRuby
                  , rubyBore escXY escapeRuby
-                 , rubyBore CadFrame.autoXY automaticRuby
                  , rubyBore forkXY forkRuby
                  , balSeatCut
                  , screw1Hole
@@ -895,12 +890,10 @@ mainPlatePart =
                  , dialSeat thirdXY 0.21 thirdRuby 0.59
                  , dialSeat escXY 0.21 escapeRuby 0.58
                  , dialSeat forkXY 0.21 forkRuby 0.6
-                 , dialSeat CadFrame.autoXY CalendarSurvey.jumperFloor automaticRuby 0.55
                  , jewelRecess ( 0, 0 ) centerRuby 1.54
                  , jewelRecess thirdXY thirdRuby 0.945
                  , jewelRecess escXY escapeRuby 0.802
                  , jewelRecess forkXY forkRuby 0.756
-                 , jewelRecess CadFrame.autoXY automaticRuby 0.535
                  ]
                     ++ trainSweep
                     ++ List.map bridgeHole TrainSubsystem.trainScrewPositions
@@ -908,7 +901,7 @@ mainPlatePart =
                     ++ List.map (surveyedBore -0.06) PlateSurvey.ports
                     ++ List.map countersink PlateSurvey.rearHoles
                     ++ KeylessSubsystem.plateDialCuts
-                    ++ CalendarSubsystem.plateCalendarCuts
+                    ++ DialMount.plateDialFaceCuts
                 )
 
         -- Both pressed tubes carry the cock at the same height.
@@ -928,7 +921,7 @@ mainPlatePart =
         steadyPin =
             Machining.bevelRing balanceSteadyXY (PlateDeck.bridgeSeat - 0.065) 0 0.43 0.445 0.018
 
-        -- Pressed lower ruby jewels (center, third 011 540, escape 011 528, fork 011 505) + lower Diashock (014 294/295 + 011 220)
+        -- Pressed lower ruby jewels (center, third, escape, fork) + lower Diashock
         lowerCenterJewel =
             holeJewelSolid ( 0, 0 ) 0.5 centerRuby 0.285 0.18
 
@@ -937,9 +930,6 @@ mainPlatePart =
 
         lowerEscJewel =
             holeJewelSolid escXY 0.5 escapeRuby (mm escapeJewelBore) 0.18
-
-        lowerAutoJewel =
-            holeJewelSolid CadFrame.autoXY 0.5 automaticRuby 0.085 0.18
 
         lowerForkJewel =
             holeJewelSolid forkXY 0.5 forkRuby (mm forkJewelBore) 0.18
@@ -968,20 +958,20 @@ mainPlatePart =
                  , lowerCenterJewel
                  , lowerThirdJewel
                  , lowerEscJewel
-                 , lowerAutoJewel
                  , lowerForkJewel
                  , lowerBalJewel
                  , lowerEndstone
                  , Diashock.frame balXY False
                  , Member 0 "banking" (Fuse [ bankPin -1, bankPin 1 ])
                  ]
+                    ++ TrainSubsystem.diafixAssembly thirdXY 0.48 0.36 0.54 0.34 0.055 (degrees 35) False
+                    ++ TrainSubsystem.diafixAssembly escXY 0.48 0.35 0.53 0.33 0.055 (degrees -25) False
                     ++ KeylessSubsystem.plateDialPosts
-                    ++ CalendarSubsystem.plateCalendarPosts
                 )
     in
     { id = "main-plate"
     , reference = "Base datum"
-    , name = "Main plate with tubes & lower jewels"
+    , name = "Main plate with tubes & lower Diafix jewels"
     , catalogueStep = 0
     , material = NickelSilver
     , solid = solid
@@ -1000,7 +990,7 @@ mainPlatePart =
         , ( "Casing diameter", Documented 27.0 (ServiceManual 1 "Casing diameter") )
         , ( "Train datum height", plateTopZ )
         , ( "Pallet tube seating datum (013 186/198)", Inferred 1.36 "Stand-off tubes support the pallet cock" )
-        , ( "Lower escape jewel bore Ø (011 528)", Inferred (2 * mm escapeJewelBore) "0.016 mm diametral sideshake" )
+        , ( "Lower escape jewel bore Ø (011 528 · Diafix)", Inferred (2 * mm escapeJewelBore) "0.016 mm diametral sideshake with 011 206 cap jewel & 015 113 spring" )
         , ( "Lower fork jewel bore Ø (011 505)", Inferred (2 * mm forkJewelBore) "0.016 mm diametral sideshake" )
         , ( "Lower Diashock bore Ø (014 295)", Inferred (2 * mm balanceJewelBore) "0.013 mm diametral sideshake" )
         ]
@@ -1011,7 +1001,7 @@ mainPlatePart =
 
 
 
--- PART 2: ESCAPE WHEEL AND PINION (Fig. 46 · 251 012)
+-- PART 2: ESCAPE WHEEL AND PINION (Fig. 46 · 251 613)
 
 
 escapeWheelPart : Perturbation -> Part
@@ -1064,9 +1054,12 @@ escapeWheelPart p =
                 , height = 0.18
                 }
 
-        -- 7-leaf escape pinion ABOVE escape wheel blade (z = 1.98..2.18 mm, matching Seiko_7009A_Raederwerk_seitlich.jpg!)
+        -- 8-leaf escape pinion ABOVE escape wheel blade (z = 1.98..2.18 mm, 96:8 = 12:1 for 21,600 vph)
+        f4 =
+            Train.fourth 21600
+
         pinionOutline =
-            Cycloid.cadOutline 7 84 ((Train.pitch (Train.fourth 21600)).pinion * scaleMm)
+            Cycloid.cadOutline f4.pinion f4.wheel ((Train.pitch f4).pinion * scaleMm)
 
         pinionLocal =
             Prism
@@ -1096,8 +1089,8 @@ escapeWheelPart p =
                 ]
     in
     { id = "escape-wheel"
-    , reference = "251 012"
-    , name = "Escape wheel and pinion"
+    , reference = "251 613"
+    , name = "Escape wheel and pinion (15T / 8L)"
     , catalogueStep = 46
     , material = HardenedSteel
     , solid = solid
@@ -1110,7 +1103,7 @@ escapeWheelPart p =
         [ ( "Tooth count", Documented 15 (PublishedSpec "15-tooth Swiss club-tooth lever wheel") )
         , ( "Wheel outer diameter", Measured (2 * 1.47 * leverScale) 0.08 (TeardownPhoto "17jewels.info + supplied 251 012 macro") )
         , ( "Wheel thickness", Estimated 0.18 "Steel club-tooth escape wheel blade" )
-        , ( "Pinion leaf count", Inferred 7 "84:7 = 12:1 for 21,600 vph" )
+        , ( "Pinion leaf count", Documented 8 (PublishedSpec "61A 96:8 = 12:1 for 21,600 vph") )
         , ( "Straight pivot Ø", Estimated (2 * mm escapePivotRadius) "Straight cylindrical pivots with 0.035 mm congé fillets" )
         , ( "Arbor overall length", Estimated 1.835 "Lower tip z=0.525 to upper tip z=2.360 mm" )
         ]
@@ -1207,7 +1200,7 @@ palletForkPart =
                 ]
     in
     { id = "pallet-fork"
-    , reference = "301 009"
+    , reference = "301 611"
     , name = "Jewelled pallet fork with safety dart"
     , catalogueStep = 34
     , material = HardenedSteel
@@ -1310,7 +1303,7 @@ palletCockPart p =
             Fuse [ body, upperForkJewel ]
     in
     { id = "pallet-cock"
-    , reference = "161 004"
+    , reference = "161 805"
     , name = "Pallet cock (sculpted crescent)"
     , catalogueStep = 33
     , material = NickelSilver
@@ -1380,7 +1373,7 @@ palletScrewsPart p =
             Fuse [ makeScrew palletScrew1XY, makeScrew palletScrew2XY ]
     in
     { id = "pallet-screws"
-    , reference = "012 066"
+    , reference = "022 468"
     , name = "Pallet cock screws (2 pcs)"
     , catalogueStep = 32
     , material = HardenedSteel
@@ -1646,7 +1639,7 @@ balanceCompletePart p =
                 ]
     in
     { id = "balance-complete"
-    , reference = "310 020"
+    , reference = "310 611"
     , name = "Balance complete with spiral hairspring"
     , catalogueStep = 31
     , material = GlucydurBrass
@@ -1892,7 +1885,7 @@ balanceCockPart =
                 ]
     in
     { id = "balance-cock"
-    , reference = "171 022"
+    , reference = "171 524"
     , name = "Balance cock, regulator & Diashock"
     , catalogueStep = 29
     , material = NickelSilver
@@ -1956,7 +1949,7 @@ balanceScrewPart =
             Cut body [ slotCut ]
     in
     { id = "balance-screw"
-    , reference = "012 420"
+    , reference = "022 271"
     , name = "Balance cock screw"
     , catalogueStep = 28
     , material = HardenedSteel
@@ -2012,7 +2005,7 @@ studScrewPart =
             atStud (Cut body [ slotCut ])
     in
     { id = "stud-screw"
-    , reference = "012 123"
+    , reference = "022 150"
     , name = "Stud screw (pointed tip)"
     , catalogueStep = 30
     , material = HardenedSteel
@@ -2042,8 +2035,6 @@ matingRules =
     , { partA = "main-plate", partB = "pallet-fork", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Lower pallet staff pivot in lower 011 505 jewel" }
     , { partA = "main-plate", partB = "lower-diashock-spring", kind = MustNotTouch { minClearanceMm = 0.005 }, description = "Lower spring has turning clearance beneath lip" }
     , { partA = "balance-cock", partB = "upper-diashock-spring", kind = MustNotTouch { minClearanceMm = 0.005 }, description = "Upper spring has turning clearance beneath lip" }
-    , { partA = "date-dial-guard", partB = "lower-diashock-spring", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "Lower Diashock clears guard" }
-    , { partA = "oscillating-weight", partB = "upper-diashock-spring", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "Upper Diashock clears rotor" }
     , { partA = "main-plate", partB = "balance-complete", kind = RunningClearance { minMm = 0.003, maxMm = 0.022 }, description = "Lower conical balance pivot in lower Diashock" }
     , { partA = "pallet-cock", partB = "pallet-fork", kind = RunningClearance { minMm = 0.004, maxMm = 0.025 }, description = "Upper pallet staff pivot in 161 004 upper jewel" }
     , { partA = "balance-cock", partB = "balance-complete", kind = RunningClearance { minMm = 0.003, maxMm = 0.022 }, description = "Upper conical balance pivot in upper Diashock" }
@@ -2215,7 +2206,7 @@ steadyDeg =
 
 assembly : Perturbation -> Assembly
 assembly p =
-    { name = "Seiko 7009A · Mechanical Caliber"
+    { name = "Seiko 6100A · Mechanical Caliber"
     , maxHeightMm = mm movementMaxHeight
     , parts =
         [ mainPlatePart
@@ -2231,17 +2222,14 @@ assembly p =
         , Diashock.spring balXY False
         ]
             ++ TrainSubsystem.parts
-            ++ AutomaticSubsystem.parts
             ++ KeylessSubsystem.parts
-            ++ CalendarSubsystem.parts
-    , rules = matingRules ++ TrainSubsystem.rules ++ AutomaticSubsystem.rules ++ KeylessSubsystem.rules ++ CalendarSubsystem.rules
+            ++ DialMount.parts
+    , rules = matingRules ++ TrainSubsystem.rules ++ KeylessSubsystem.rules ++ DialMount.rules
     , stackChecks = stackChecks p ++ TrainSubsystem.stackChecks ++ KeylessSubsystem.stackChecks
     , measuredChecks =
-        { id = "height-budget", name = "Casing height ≤ 4.90 mm", measure = CasingHeight, minMm = 1.0, maxMm = 4.9, provenance = "Documented", note = "Dial seat to rotor; hand-fitting projections checked separately" }
+        { id = "height-budget", name = "Casing height ≤ 4.90 mm", measure = CasingHeight, minMm = 1.0, maxMm = 4.9, provenance = "Documented", note = "Dial seat to balance cock; hand-fitting projections checked separately" }
             :: TrainSubsystem.measuredChecks
-            ++ AutomaticSubsystem.measuredChecks
             ++ KeylessSubsystem.measuredChecks
-            ++ CalendarSubsystem.measuredChecks
     , dynamicPoses = dynamicPoses
     , drivePoses = CadDrive.samples
     , behaviorChecks = CadDrive.behaviorChecks

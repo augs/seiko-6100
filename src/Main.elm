@@ -4,7 +4,6 @@ import Acoustics
 import Bench
 import Browser
 import Browser.Events
-import CalendarStudy
 import Catalogue
 import Crown
 import Dynamics
@@ -18,7 +17,6 @@ import Json.Decode as D
 import Mainspring
 import Manual
 import Mesh
-import Overlay
 import Profile exposing (Profile)
 import Task
 import Time
@@ -32,7 +30,6 @@ type Inspection
     = Assembly
     | Teeth Mesh.State
     | Regulator Bench.State
-    | Overlays Overlay.State
     | CadView CadInspection.State
 
 
@@ -64,16 +61,14 @@ type alias Part =
 parts p =
     [ Part "all" "Boxes" "Full movement" 1 ""
     , Part "pointers" "Watch" "Hands" 2 "Faceted baton hour and minute hands with cream lume, plus sweep seconds hand pressed directly onto the fourth wheel arbor."
-    , Part "dial" "CircleDot" "Dial" 2 "Blue linen 809LR dial with raised Seiko wordmark, applied baton indices, brazed dial feet, and central hand-pipe bore."
-    , Part "calendar" "CalendarDays" "Calendar" 2 "Day star and date ring, the date-dial guard, the day jumper, and the date and day fingers that sweep over the guard."
-    , Part "stem" "SlidersHorizontal" "Dial-side works" 2 "Everything beneath the guard: keyless works, motion works, the 24-hour driving wheel, date jumper and push-crown day corrector. Drag the crown to pull it out or turn it."
+    , Part "dial" "CircleDot" "Dial" 2 "Skyliner 6100-8000 time-only dial with raised Seiko wordmark, applied baton indices at all 12 hours, Suwa Seikosha mark, and brazed dial feet."
+    , Part "stem" "SlidersHorizontal" "Keyless & motion works" 2 "Two-position manual-wind keyless works and motion works: crown in winds the barrel via the 34T crown wheel and 52T ratchet; click 1 sets the hands while sweep seconds keeps running."
     , Part "main-plate" "CircleDot" "Main plate" 3 "The foundation of the movement, with machined recesses, locating pins and lower jewel bearings."
-    , Part "bridges" "Layers" "Bridges" 3 "The train and center bridges and the pallet cock support the upper pivots."
-    , Part "escape" "GitFork" "Escapement" 3 "The hollowed pallet fork alternately locks and impulses the 15-tooth club escape wheel six times per second."
-    , Part "balance" "Aperture" "Balance complete" 3 ("The wheel, hairspring, regulator and balance cock lift together. The spiral hairspring returns the Glucydur balance toward center, giving " ++ String.fromFloat (toFloat p.rate / 7200) ++ " oscillations per second.")
-    , Part "train" "Cog" "Gear train" 3 "Center wheel (1 rev/h), third wheel, and fourth wheel (1 rev/min) transmit SPRON 100 barrel torque to the escapement."
-    , Part "barrel" "Disc3" "Mainspring barrel" 3 "Golden brass 84T barrel housing the 0.95 × 0.115 × 380 mm SPRON 100 mainspring and automatic slipping bridle."
-    , Part "rotor" "Orbit" "Automatic winding" 3 "Gravity-driven oscillating weight and asymmetric Magic Lever winding the mainspring in both directions."
+    , Part "bridges" "Layers" "Bridges" 3 "The barrel/train bridge (111 614), center wheel bridge (122 612), and pallet cock (161 805) support the upper pivots."
+    , Part "escape" "GitFork" "Escapement" 3 "The jewelled pallet fork (301 611) alternately locks and impulses the 15-tooth club escape wheel (251 613) six times per second."
+    , Part "balance" "Aperture" "Balance complete" 3 ("The wheel, hairspring, regulator and balance cock (171 524) lift together. The spiral hairspring returns the balance toward center, giving " ++ String.fromFloat (toFloat p.rate / 7200) ++ " oscillations per second.")
+    , Part "train" "Cog" "Gear train" 3 "Center wheel (224 613, 1 rev/h), third wheel (231 617), and sweep fourth wheel (241 613, 1 rev/min) transmit barrel torque to the escapement."
+    , Part "barrel" "Disc3" "Mainspring barrel" 3 "Complete barrel (205 617) housing the manual-wind fixed-end mainspring, 52T ratchet wheel (285 613), and click spring (382 612)."
     ]
 
 
@@ -97,10 +92,10 @@ orderedParts m =
 
         order =
             if dialSide m.viewport then
-                [ "all", "pointers", "dial", "calendar", "stem", "main-plate" ]
+                [ "all", "pointers", "dial", "stem", "main-plate" ]
 
             else
-                [ "all", "rotor", "bridges", "balance", "barrel", "train", "escape", "main-plate" ]
+                [ "all", "bridges", "balance", "barrel", "train", "escape", "main-plate" ]
 
         find id =
             List.head (List.filter (\a -> a.id == id) allParts)
@@ -122,8 +117,6 @@ type Msg
     | ToggleSound
     | OpenMesh
     | OpenBench
-    | OpenOverlay
-    | OverlayMsg Overlay.Msg
     | OpenCad
     | CadMsg CadInspection.Msg
     | Study Bench.Msg
@@ -170,12 +163,12 @@ setBench state m =
 withViewport v m =
     let
         gained =
-            Winding.harvested m.viewport.rotor v.rotor
+            Winding.harvested m.viewport.winding v.winding
 
         wound =
             Dynamics.wind gained m.physics
 
-        -- Shaking a stopped watch winds it and sets the balance swinging.
+        -- Winding a stopped watch charges the barrel and starts the balance swinging.
         restarted =
             wound.stalled && wound.reserve > 0
 
@@ -213,7 +206,6 @@ tabs =
     , ( "Exploded", "Layers", Explode True )
     , ( "Escapement", "Aperture", OpenBench )
     , ( "Meshing", "Cog", OpenMesh )
-    , ( "Overlay", "Blend", OpenOverlay )
     , ( "CAD", "Scan", OpenCad )
     ]
 
@@ -235,9 +227,6 @@ activeTab m =
 
         Regulator _ ->
             "Escapement"
-
-        Overlays _ ->
-            "Overlay"
 
         CadView _ ->
             "CAD"
@@ -292,7 +281,7 @@ update msg m =
                 camera =
                     Viewport.side dial (Viewport.reset False v)
             in
-            done { m | inspection = Assembly, exploded = False, selected = "all", hidden = [], peeled = [], sidebar = False, viewport = { camera | turnover = Nothing, fittingRotor = False, crown = { crown | cover = Crown.Dial } } }
+            done { m | inspection = Assembly, exploded = False, selected = "all", hidden = [], peeled = [], sidebar = False, viewport = { camera | crown = { crown | cover = Crown.Dial } } }
 
         select k =
             let
@@ -326,16 +315,11 @@ update msg m =
 
                 adjusted =
                     { v
-                        | fittingRotor = v.fittingRotor && k == "rotor"
-                        , turnover = Nothing
-                        , crown =
+                        | crown =
                             { crown
                                 | cover =
                                     if k == "stem" && not m.exploded then
                                         Crown.Bare
-
-                                    else if k == "calendar" then
-                                        Crown.Discs
 
                                     else
                                         Crown.Dial
@@ -366,7 +350,7 @@ update msg m =
             else
                 done m
 
-        -- The winding works live on the back, so show that side first.
+        -- The mainspring barrel lives on the back, so show that side first.
         ShowPower k ->
             if List.any (\part -> part.id == k) (orderedParts m) then
                 update (Select k) m
@@ -375,23 +359,9 @@ update msg m =
                 update (Select k) (Tuple.first (showSide False))
 
         Toggle k ->
-            let
-                v =
-                    m.viewport
-            in
             done
                 { m
-                    | viewport =
-                        { v
-                            | turnover =
-                                if k == "stem" then
-                                    Nothing
-
-                                else
-                                    v.turnover
-                            , fittingRotor = v.fittingRotor && k /= "rotor"
-                        }
-                    , hidden =
+                    | hidden =
                         if List.member k (m.hidden ++ m.peeled) then
                             List.filter ((/=) k) m.hidden
 
@@ -463,22 +433,6 @@ update msg m =
                             Bench.initial m.physics
                     in
                     done { m | inspection = Regulator state, viewport = Bench.camera state m.viewport, sidebar = False, exploded = False }
-
-        OpenOverlay ->
-            case m.inspection of
-                Overlays _ ->
-                    done m
-
-                _ ->
-                    done { m | inspection = Overlays Overlay.initial, sidebar = False, exploded = False }
-
-        OverlayMsg event ->
-            case m.inspection of
-                Overlays state ->
-                    done { m | inspection = Overlays (Overlay.update event state), sidebar = False }
-
-                _ ->
-                    done m
 
         OpenCad ->
             case m.inspection of
@@ -624,18 +578,14 @@ update msg m =
                     else if afterRank < beforeRank then
                         Acoustics.crownClick 7 m.sound
 
-                    else if viewport.crown.days /= m.viewport.crown.days || viewport.crown.dates /= m.viewport.crown.dates then
+                    else if floor viewport.crown.windTurns > floor m.viewport.crown.windTurns then
                         Acoustics.crownClick 8 m.sound
 
                     else
                         m.sound
 
                 next =
-                    if action == Viewport.FitRotor then
-                        { m | viewport = viewport, peeled = [], hidden = List.filter (\id -> not (List.member id [ "bridges", "balance", "stem", "rotor" ])) m.hidden }
-
-                    else
-                        withViewport viewport { m | sound = soundWithClick }
+                    withViewport viewport { m | sound = soundWithClick }
             in
             case m.inspection of
                 Regulator state ->
@@ -741,9 +691,6 @@ update msg m =
                             Bench.advance m.profile.rate delta state
                     in
                     done (setBench new { next | sound = Acoustics.advance dt state.physics new.physics m.sound })
-
-                Overlays _ ->
-                    done next
 
                 CadView _ ->
                     done next
@@ -876,7 +823,7 @@ reserveTime seconds =
 powerPanel m =
     let
         ms =
-            Mainspring.compute Mainspring.seiko7009 m.physics.reserve
+            Mainspring.compute Mainspring.seiko6100 m.physics.reserve
 
         fmt1 v =
             String.fromFloat (toFloat (round (v * 10)) / 10)
@@ -886,44 +833,23 @@ powerPanel m =
 
         charging =
             if m.physics.reserve >= Dynamics.capacity * 0.995 then
-                "Bridle slipping"
+                "Fully wound"
 
             else
-                "Magic Lever"
+                "Manual crown (34:52)"
     in
     div [ class "power-panel" ]
         [ div [ class "spec reserve" ] [ span [] [ text "Reserve" ], strong [] [ text (reserveTime m.physics.reserve) ] ]
         , input [ type_ "range", Html.Attributes.min "0", Html.Attributes.max (String.fromFloat Dynamics.capacity), step "1", value (String.fromInt (round m.physics.reserve)), attribute "aria-label" "Mainspring reserve in seconds", Html.Events.onInput Reserve ] []
-        , spec "Charging" charging
+        , spec "Winding" charging
         , spec "Torque" (fmt2 ms.currentTorqueMNm ++ " mN·m")
         , spec "Turns" (fmt1 ms.currentTurns ++ " of " ++ fmt1 ms.usableTurns)
         , spec "Energy per beat" (fmt1 ms.escapeEnergyPerBeatNJ ++ " nJ")
         , spec "To balance" (fmt1 ms.balanceEnergyPerBeatNJ ++ " nJ")
-        , spec "SPRON 100" "0.95×0.115×380 mm"
+        , spec "Mainspring" "0401525 · 1.10×0.12×320 mm"
         , div [ class "segmented" ]
-            [ btn "" (Camera (Viewport.Spin 15)) "Spin rotor counterclockwise" [ icon "RotateCcw", text "Spin" ]
-            , if m.selected == "rotor" && not m.exploded then
-                btn
-                    (if m.viewport.fittingRotor then
-                        "chosen"
-
-                     else
-                        ""
-                    )
-                    (Camera Viewport.FitRotor)
-                    "Rotor fitting position · guide p. 5"
-                    [ text
-                        (if m.viewport.fittingRotor then
-                            "Release"
-
-                         else
-                            "Align"
-                        )
-                    ]
-
-              else
-                text ""
-            , btn "clockwise" (Camera (Viewport.Spin -15)) "Spin rotor clockwise" [ text "Spin", icon "RotateCcw" ]
+            [ btn "" (Camera (Viewport.WindTurns 1)) "Wind crown 1 turn" [ icon "RotateCw", text "Wind +1" ]
+            , btn "" (Camera (Viewport.WindTurns 5)) "Wind crown 5 turns" [ text "Wind +5" ]
             ]
         ]
 
@@ -937,8 +863,8 @@ reserveButton m =
             floor m.physics.reserve
     in
     btn "reserve-button"
-        (ShowPower "rotor")
-        "Estimated power reserve · adjust winding"
+        (ShowPower "barrel")
+        "Estimated power reserve · wind mainspring"
         [ span [ class "reserve-track" ] [ span [ style "width" (String.fromFloat (100 * amount) ++ "%") ] [] ]
         , text (String.fromInt (t // 3600) ++ "h " ++ String.padLeft 2 '0' (String.fromInt (modBy 60 (t // 60))) ++ "m")
         ]
@@ -950,22 +876,13 @@ reserveButton m =
 
 
 studyPeel m =
-    let
-        cover =
-            m.viewport.turnover
-                |> Maybe.map .cover
-                |> Maybe.withDefault m.viewport.crown.cover
-    in
     if m.selected /= "stem" then
         m.peeled
 
     else
-        case cover of
+        case m.viewport.crown.cover of
             Crown.Dial ->
                 []
-
-            Crown.Discs ->
-                List.filter (\k -> k /= "calendar") m.peeled
 
             _ ->
                 m.peeled
@@ -977,9 +894,9 @@ elapsed m =
 
 masthead p =
     div [ class "masthead" ]
-        [ h1 [ attribute "aria-label" p.name ] [ Wordmark.view, text "7009A" ]
+        [ h1 [ attribute "aria-label" p.name ] [ Wordmark.view, text "6100A" ]
         , div [ class "facts" ]
-            [ text ("Automatic · " ++ String.fromInt p.jewels ++ " jewels")
+            [ text ("Manual wind · " ++ String.fromInt p.jewels ++ " jewels")
             , span [ class "rate" ] [ text (" · " ++ rate p) ]
             , span [ class "hertz" ] [ text (" · " ++ String.fromFloat (toFloat p.rate / 7200) ++ " Hz") ]
             ]
@@ -1007,43 +924,21 @@ panel m =
                     [ div [ class "caption selection" ] [ h2 [] [ text a.name ], tool "X" "Clear selection" Reset ]
                     , div [ class "desc" ]
                         [ text
-                            (if a.id == "stem" && m.viewport.turnover /= Nothing then
-                                if Maybe.map .cover m.viewport.turnover == Just Crown.Driver then
-                                    "Follow the pin and finger around the fixed screw. The lower finger advances the date ring."
-
-                                else
-                                    "Scrub Sunday 31 to Monday 1. The two day-star steps are timed approximately."
-
-                             else if a.id == "stem" && m.viewport.crown.cover == Crown.Bare then
-                                "Watch the yoke shift the clutch. At the second click, the fine face teeth meet the minute wheel."
+                            (if a.id == "stem" && m.viewport.crown.cover == Crown.Bare then
+                                "Watch the yoke shift the clutch. At click 1, the fine face teeth meet the minute wheel to set the hands."
 
                              else if a.id == "stem" then
-                                "Press for day, pull once for date, twice for time. Seconds keep running."
+                                "Turn the crown while pushed in to wind the barrel. Pull to click 1 to set time; sweep seconds keeps running."
 
                              else
                                 a.detail
                             )
                         ]
-                    , if List.member a.id [ "rotor", "barrel" ] then
+                    , if a.id == "barrel" then
                         powerPanel m
 
-                      else if a.id == "calendar" then
-                        label [ class "wheel-opacity" ]
-                            [ span [] [ text "Wheel opacity" ]
-                            , span [] [ text (String.fromInt m.viewport.discOpacity ++ "%") ]
-                            , input [ type_ "range", Html.Attributes.min "0", Html.Attributes.max "100", value (String.fromInt m.viewport.discOpacity), attribute "aria-label" "Wheel opacity", title "Fade the day and date discs to see the mechanism", Html.Events.onInput (Camera << Viewport.DiscOpacity) ] []
-                            ]
-
                       else if a.id == "stem" then
-                        case m.viewport.turnover of
-                            Just study ->
-                                Html.map (Camera << Viewport.Turnover) (CalendarStudy.panel study)
-
-                            Nothing ->
-                                div []
-                                    [ Html.map (Camera << Viewport.CrownAction) (Crown.keylessPanel (elapsed m) m.viewport.crown)
-                                    , div [ class "actions" ] [ btn "outline" (Camera (Viewport.Turnover (Just CalendarStudy.initial))) "Midnight study" [ icon "Clock3", text "Midnight study" ] ]
-                                    ]
+                        Html.map (Camera << Viewport.CrownAction) (Crown.keylessPanel (elapsed m) m.viewport.crown)
 
                       else
                         text ""
@@ -1070,8 +965,8 @@ panel m =
                             ]
                         , btn "outline"
                             (Pdf (Manual.Open a.page))
-                            "View source"
-                            [ icon "BookOpen", text "Manual" ]
+                            "View parts catalogue"
+                            [ icon "BookOpen", text "Catalogue" ]
                         ]
                     ]
 
@@ -1079,20 +974,11 @@ panel m =
                 div [ class "details" ]
                     [ node "details"
                         [ class "crown-collapse" ]
-                        [ node "summary" [ class "caption" ] [ text "CROWN · SET TIME & DATE" ]
+                        [ node "summary" [ class "caption" ] [ text "CROWN · WIND & SET TIME" ]
                         , Html.map (Camera << Viewport.CrownAction) (Crown.panel (elapsed m) m.viewport.crown)
                         ]
                     ]
         ]
-
-
-isOverlay m =
-    case m.inspection of
-        Overlays _ ->
-            True
-
-        _ ->
-            False
 
 
 isMesh m =
@@ -1271,7 +1157,6 @@ view m =
             [ ( "app", True )
             , ( "mesh-mode", isMesh m )
             , ( "bench-mode", isBench m )
-            , ( "overlay-mode", isOverlay m )
             , ( "cad-mode", tab == "CAD" )
             , ( "construction", m.exploded )
             , ( "comparing", Manual.pinned m.manual )
@@ -1301,28 +1186,28 @@ view m =
                         )
                     )
                     (if Manual.pinned m.manual then
-                        "Close manual"
+                        "Close catalogue"
 
                      else
-                        "Service manual"
+                        "Parts catalogue"
                     )
                     [ icon "BookOpen"
                     , span []
                         [ text
                             (if Manual.pinned m.manual then
-                                "Close manual"
+                                "Close catalogue"
 
                              else
-                                "Service manual"
+                                "Parts catalogue"
                             )
                         ]
                     ]
                 , a
                     [ class "outline repository"
-                    , href "https://github.com/Arkham/seiko-7009"
+                    , href "https://github.com/augs/seiko-6100"
                     , target "_blank"
                     , rel "noopener noreferrer"
-                    , title "Open seiko-7009 on GitHub"
+                    , title "Open seiko-6100 on GitHub"
                     , attribute "aria-label" "GitHub"
                     ]
                     [ icon "GitFork", span [] [ text "GitHub" ] ]
@@ -1334,9 +1219,6 @@ view m =
 
             Regulator state ->
                 Html.map Study (Bench.panel m.profile state)
-
-            Overlays state ->
-                Html.map OverlayMsg (Overlay.panel state)
 
             CadView state ->
                 Html.map CadMsg (lazy CadInspection.panel state)
@@ -1353,9 +1235,6 @@ view m =
                 Regulator state ->
                     Html.map Camera (Bench.stage m.viewport state)
 
-                Overlays state ->
-                    Html.map OverlayMsg (Overlay.stage state)
-
                 CadView state ->
                     Html.map CadMsg (lazy4 CadInspection.stage (elapsed m) (m.physics.reserve / Dynamics.capacity) m.viewport.crown state)
 
@@ -1368,18 +1247,11 @@ view m =
                 Regulator state ->
                     Bench.overlay m.profile m.viewport state
 
-                Overlays _ ->
-                    text ""
-
                 CadView _ ->
                     text ""
 
                 Assembly ->
-                    if not m.exploded && m.viewport.crown.blocked > 0 then
-                        div [ class "quickset-warning", attribute "role" "status" ] [ text "Quickset locked 21:00–04:00. Pull to the second click and move the hands outside this window." ]
-
-                    else
-                        text ""
+                    text ""
 
                 Teeth mesh ->
                     Mesh.overlay m.viewport mesh
@@ -1404,7 +1276,7 @@ view m =
                         "Local time"
                     )
                 ]
-            , if isBench m || isMesh m || isOverlay m || m.exploded then
+            , if isBench m || isMesh m || m.exploded then
                 text ""
 
               else
@@ -1412,9 +1284,6 @@ view m =
             , div [ class "deck" ]
                 [ div [ class "modes" ] (List.map mode tabs)
                 , case m.inspection of
-                    Overlays state ->
-                        Html.map OverlayMsg (Overlay.picker state)
-
                     CadView state ->
                         Html.map CadMsg (CadInspection.picker state)
 
@@ -1425,9 +1294,6 @@ view m =
                         text ""
                 ]
             , case m.inspection of
-                Overlays _ ->
-                    text ""
-
                 CadView state ->
                     toolbar m
                         (CadMsg << CadInspection.Zoom)
@@ -1452,13 +1318,6 @@ view m =
                         ]
             , div [ class "dock" ]
                 (case m.inspection of
-                    Overlays state ->
-                        let
-                            ( action, zoom ) =
-                                Overlay.tip state
-                        in
-                        [ Html.map OverlayMsg (Overlay.controls state), tip action [ text zoom ] ]
-
                     CadView state ->
                         [ div [ class "paired" ] [ Html.map CadMsg (CadInspection.separation state), Html.map CadMsg (CadInspection.dock (elapsed m) m.viewport.crown state) ], hints "Drag to orbit" ]
 
@@ -1501,8 +1360,7 @@ isCad m =
 alone must not drive a frame loop there.
 -}
 wantsFrames m =
-    not (isOverlay m)
-        && (not (Manual.isOpen m.manual) || Manual.pinned m.manual)
+    (not (Manual.isOpen m.manual) || Manual.pinned m.manual)
         && ((m.playing && not (isCad m)) || Viewport.animated m.exploded m.viewport)
 
 
