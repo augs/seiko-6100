@@ -44,7 +44,7 @@ function checkSpring(entry, reference) {
       (item) => item.role === "arbor",
     ).solid;
     const shoulder = arbor.base.items[0].tools[0].outline;
-    const seat = shoulder.filter(([x, y]) => Math.hypot(x, y) < 1.7);
+    const seat = shoulder.filter(([x, y]) => Math.hypot(x, y) < 1.6);
     const start = Math.atan2(seat[0][1], seat[0][0]);
     const end = Math.atan2(seat.at(-1)[1], seat.at(-1)[0]);
     assert.ok(
@@ -52,7 +52,7 @@ function checkSpring(entry, reference) {
       "Short arbor relief would kink the inner coil",
     );
     const cutRadius = (angle) => {
-      if (angle < start || angle > end) return 1.7;
+      if (angle < start || angle > end) return 1.6;
       const t = ((angle - start) * (seat.length - 1)) / (end - start);
       const i = Math.min(seat.length - 2, Math.floor(t));
       return (
@@ -70,7 +70,7 @@ function checkSpring(entry, reference) {
           barrel.rz;
         const a = Math.atan2(Math.sin(theta), Math.cos(theta));
         const hub = cutRadius(a);
-        if (radius(reference, i) < 1.7)
+        if (radius(reference, i) < 1.6)
           assert.ok(
             Math.hypot(
               p.array[i] - reference[i],
@@ -79,7 +79,7 @@ function checkSpring(entry, reference) {
             "Mainspring tail moved off the shoulder",
           );
         assert.ok(
-          r > hub && r < 5.15,
+          r > hub && r < 4.75,
           "Ribbon escaped the barrel or penetrated the arbor",
         );
         change = Math.max(change, Math.abs(r - radius(reference, i)));
@@ -160,8 +160,6 @@ function checkBridge(mesh) {
     [441, 170.3, 2.345],
     [570, 334, 2.303],
     [570, 320, 2.26],
-    [414, 371, 2.286],
-    [414, 360, 2.26],
   ]) {
     const p = new T.Vector3(x - 441, y - 204, 0)
       .multiplyScalar(1 / 29.2)
@@ -172,6 +170,12 @@ function checkBridge(mesh) {
       `Bridge reverse at ${x},${y}: ${actual}`,
     );
   }
+  const crown = views.inspection.parts.find((p) => p.id === "crown-wheel");
+  assert.ok(
+    Math.abs(depth(crown.pivotX + 0.55, crown.pivotY) - 2.286) < 0.002 &&
+      Math.abs(depth(crown.pivotX + 0.85, crown.pivotY) - 2.26) < 0.002,
+    "Missing bridge crown-wheel underside seat",
+  );
   const screws = views.inspection.parts
     .find((p) => p.id === "train-bridge")
     .solid.items[0].tools.filter(
@@ -654,7 +658,12 @@ function check(world, expected) {
     for (const i of [0, 193, 433, 720]) {
       const cad = views.winding[i];
       scene.pose({ cad, springPack: views.packs[2] });
-      for (const id of ["ratchet-wheel", "ratchet-screw", "arbor"]) {
+      for (const id of [
+        "ratchet-wheel",
+        "crown-wheel",
+        "ratchet-screw",
+        "arbor",
+      ]) {
         const entry = scene.entries.find((e) => (e.role ?? e.id) === id);
         const delta = entry.pivot.rotation.z - cad.motions[id].radians;
         assert.ok(

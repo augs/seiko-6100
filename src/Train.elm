@@ -6,8 +6,9 @@ import Lever
 
 
 
--- The wheel counts come from tooth spacing in teardown photos. Hidden
--- pinion counts are inferred from center distances and speed constraints.
+-- Verified Seiko 6100A / Cal. 61A going train and manual-wind tooth counts:
+-- Barrel 84T -> Center 12L/80T -> Third 10L/60T -> Fourth 8L/96T -> Escape 8L (21,600 vph)
+-- Captive crown wheel 34T -> Ratchet wheel 52T.
 
 
 type alias Pair =
@@ -15,15 +16,15 @@ type alias Pair =
 
 
 barrel =
-    Pair 84 14 (Layout.difference ( 0, 0 ) Layout.barrel)
+    Pair 84 12 (Layout.difference ( 0, 0 ) Layout.barrel)
 
 
 center =
-    Pair 64 10 Layout.third
+    Pair 80 10 Layout.third
 
 
 third =
-    Pair 75 8 (Layout.difference ( 0, 0 ) Layout.third)
+    Pair 60 8 (Layout.difference ( 0, 0 ) Layout.third)
 
 
 cannon =
@@ -47,7 +48,7 @@ automatic =
 
 
 winding =
-    Pair 15 62 (Layout.difference Layout.barrel Layout.reduction)
+    Pair 34 52 (Layout.difference Layout.barrel Layout.crownWheel)
 
 
 moduleSize pair =
@@ -76,7 +77,7 @@ fourth rate =
             toFloat rate / (60 * 30)
 
         pinion =
-            clamp 7 16 (round (84 / ratio))
+            clamp 7 16 (round (96 / ratio))
     in
     Pair (round (ratio * toFloat pinion)) pinion Layout.escape
 

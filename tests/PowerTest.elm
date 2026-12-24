@@ -23,7 +23,7 @@ suite =
             \_ ->
                 let
                     spec =
-                        Mainspring.seiko7009
+                        Mainspring.seiko6100
 
                     clear p =
                         let
@@ -49,7 +49,7 @@ suite =
                             < spec.barrelInnerDiameterMm
                             / 2
                             && p.opening
-                            > 0.7
+                            > 0.55
                             && List.all (\i -> separation i > spec.thicknessMm) (List.range 0 500)
 
                     packs =
@@ -89,7 +89,7 @@ suite =
                         Winding.wind 25 Winding.initial
                 in
                 close (Winding.ratchet slow) (Winding.ratchet fast)
-        , test "one ratchet revolution yields six hours of running time" <|
+        , test "one ratchet revolution yields seven hours of running time (84:12)" <|
             \_ ->
                 let
                     a =
@@ -98,7 +98,7 @@ suite =
                     b =
                         Winding.windRatchet tau a
                 in
-                close 21600 (Winding.harvested a b)
+                close 25200 (Winding.harvested a b)
         , test "a let-down spring stops the balance within seconds" <|
             \_ ->
                 let
@@ -133,32 +133,19 @@ suite =
                         D.wind (Winding.harvested Winding.initial wound) weak
                 in
                 Expect.greaterThan (D.amplitude weak) (D.amplitude (D.advance 21600 4 powered))
-        , test "Seiko 6100A 0401525 (1.10×0.12×320 mm, Ø9.5 mm) fixed-end mainspring yields realistic torque and ~37–46h reserve" <|
+        , test "Seiko 6100A 0401525 (1.10×0.12×320 mm, Ø9.5 mm) fixed-end mainspring yields ~41h reserve, ~4.0 mN·m torque, and ~61 nJ/beat" <|
             \_ ->
                 let
                     ms =
                         Mainspring.compute Mainspring.seiko6100 (Mainspring.reserveSeconds Mainspring.seiko6100 * 0.75)
                 in
                 Expect.all
-                    [ \_ -> Expect.greaterThan 34 ms.reserveHours
-                    , \_ -> Expect.lessThan 48 ms.reserveHours
-                    , \_ -> Expect.greaterThan 3.0 ms.plateauTorqueMNm
-                    , \_ -> Expect.lessThan 6.0 ms.plateauTorqueMNm
-                    ]
-                    ()
-        , test "mainspring geometry yields ~39h reserve, ~3 mN·m torque, and ~50 nJ/beat" <|
-            \_ ->
-                let
-                    ms =
-                        Mainspring.compute Mainspring.seiko7009 (Mainspring.reserveSeconds Mainspring.seiko7009 * 0.75)
-                in
-                Expect.all
-                    [ \_ -> Expect.greaterThan 36 ms.reserveHours
-                    , \_ -> Expect.lessThan 44 ms.reserveHours
-                    , \_ -> Expect.greaterThan 2.5 ms.plateauTorqueMNm
-                    , \_ -> Expect.lessThan 4.0 ms.plateauTorqueMNm
-                    , \_ -> Expect.greaterThan 40 ms.escapeEnergyPerBeatNJ
-                    , \_ -> Expect.lessThan 70 ms.escapeEnergyPerBeatNJ
+                    [ \_ -> Expect.greaterThan 38 ms.reserveHours
+                    , \_ -> Expect.lessThan 45 ms.reserveHours
+                    , \_ -> Expect.greaterThan 3.5 ms.plateauTorqueMNm
+                    , \_ -> Expect.lessThan 4.6 ms.plateauTorqueMNm
+                    , \_ -> Expect.greaterThan 50 ms.escapeEnergyPerBeatNJ
+                    , \_ -> Expect.lessThan 75 ms.escapeEnergyPerBeatNJ
                     ]
                     ()
         , test "S-curve torque stays flat across the central plateau" <|

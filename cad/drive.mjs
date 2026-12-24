@@ -160,9 +160,9 @@ export function driveChecks(
       note = `Stem ${stem} mm · clutch ${clutch} mm · ${minutes} min · seconds independent`;
     } else if (id === "beat") {
       const center = tau / 21600;
-      angle("barrel-complete", -center / 6);
+      angle("barrel-complete", -center / 7);
       angle("center-wheel", center);
-      angle("third-wheel", -6.4 * center);
+      angle("third-wheel", -8 * center);
       angle("fourth-wheel", 60 * center);
       angle("escape-wheel", -tau / 30);
       pair("fourth-wheel", "escape-wheel", 0, 0.1, 0.0001);
@@ -170,13 +170,17 @@ export function driveChecks(
       note = "One beat: 1° sweep and half a 15-tooth escape pitch";
     } else {
       const expected = id === "wind-cw" ? (tau * 34) / 52 : 0;
+      const expectedCrown = id === "wind-cw" ? -tau : 0;
       angle("arbor", expected);
       angle("ratchet-wheel", expected);
+      angle("crown-wheel", expectedCrown);
       angle("ratchet-screw", expected);
       pair("train-bridge", "ratchet-wheel", 0.025, 0.2);
+      pair("train-bridge", "crown-wheel", 0.005, 0.04);
+      pair("crown-wheel", "ratchet-wheel", 0, 0.1, 0.0001);
       note =
         id === "wind-cw"
-          ? "One CW crown turn · 34:52 ratchet advance"
+          ? "One CW crown turn · 34T crown drives 52T ratchet"
           : "One CCW crown turn · Breguet clutch freewheels";
     }
     return {

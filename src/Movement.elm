@@ -15,7 +15,7 @@ import Winding
 springProfile reserve =
     let
         p =
-            Mainspring.pack Mainspring.seiko7009 reserve
+            Mainspring.pack Mainspring.seiko6100 reserve
     in
     E.object
         [ ( "turns", E.float p.turns )

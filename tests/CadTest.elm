@@ -33,7 +33,7 @@ travel name pose =
 suite : Test
 suite =
     describe "CAD verification subsystem & manual navigation"
-        [ test "Complete Seiko 6100A mechanical caliber defines all 35 parts and subassemblies" <|
+        [ test "Complete Seiko 6100A mechanical caliber defines all 36 parts and subassemblies" <|
             \_ ->
                 EscapementSubsystem.assembly Cad.nominalPerturbation
                     |> .parts
@@ -59,6 +59,7 @@ suite =
                         , "train-bridge"
                         , "train-screws"
                         , "ratchet-wheel"
+                        , "crown-wheel"
                         , "ratchet-screw"
                         , "click-assembly"
                         , "winding-stem"
@@ -75,12 +76,12 @@ suite =
                         , "eccentric-dial-pins"
                         , "dial-feet"
                         ]
-        , test "mating rules cover all 110 verified bearing, joint, gear-mesh, and clearance checks" <|
+        , test "mating rules cover all 114 verified bearing, joint, gear-mesh, and clearance checks" <|
             \_ ->
                 EscapementSubsystem.assembly Cad.nominalPerturbation
                     |> .rules
                     |> List.length
-                    |> Expect.equal 110
+                    |> Expect.equal 114
         , test "022 150 enters the stud holder from the side on its bore axis" <|
             \_ ->
                 let

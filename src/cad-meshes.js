@@ -97,7 +97,8 @@ function surface(id, piece) {
     return { color: 0xc2bfae, finish: 34 };
   if (id === "day-corrector") return { color, finish: 33 };
   if (id === "second-reduction") return { color: 0xcac8b9, finish: 31 };
-  if (id === "ratchet-wheel") return { color: 0xd0cebf, finish: 25 };
+  if (id === "ratchet-wheel" || id === "crown-wheel")
+    return { color: 0xd0cebf, finish: 25 };
   if (id === "oscillating-weight" && color === 0x333843)
     return { color: 0x30343a, finish: role === "bearing-cage" ? 22 : 29 };
   if (id === "oscillating-weight" && !role && color === 0xb4bac4)

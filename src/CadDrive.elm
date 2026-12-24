@@ -124,7 +124,7 @@ behaviorChecks =
             Dynamics.advance 21600 2 (Dynamics.nudge (Dynamics.wind Dynamics.capacity stopped))
 
         metrics =
-            Mainspring.compute Mainspring.seiko7009 Dynamics.capacity
+            Mainspring.compute Mainspring.seiko6100 Dynamics.capacity
 
         harvest angle =
             Winding.harvested Winding.initial (Winding.wind angle Winding.initial)
@@ -140,7 +140,7 @@ behaviorChecks =
     in
     [ ( "reserve", metrics.reserveHours > 36 && metrics.reserveHours < 46 && (run Dynamics.initial).reserve < Dynamics.initial.reserve )
     , ( "capacity-cap", (Dynamics.wind (Dynamics.capacity * 2) empty).reserve == Dynamics.capacity )
-    , ( "torque", metrics.plateauTorqueMNm > 2.5 && metrics.plateauTorqueMNm < 5.0 && Mainspring.barrelTorqueNm Mainspring.seiko7009 0 == 0 )
+    , ( "torque", metrics.plateauTorqueMNm > 2.5 && metrics.plateauTorqueMNm < 5.0 && Mainspring.barrelTorqueNm Mainspring.seiko6100 0 == 0 )
     , ( "stall-restart", stopped.stalled && not restarted.stalled && restarted.half > stopped.half )
     , ( "friction", Dynamics.amplitude (run (Dynamics.tuning False 3 free)) < Dynamics.amplitude (run free) )
     , ( "impulse", Dynamics.amplitude (run free) < Dynamics.amplitude (run Dynamics.initial) )
@@ -181,10 +181,14 @@ samples =
 
                 ratchet =
                     Winding.ratchet wound
+
+                crownWheel =
+                    -ratchet / Winding.crownToRatchetRatio
             in
             DrivePose id
                 [ turn "arbor" ratchet
                 , turn "ratchet-wheel" ratchet
+                , turn "crown-wheel" crownWheel
                 , turn "ratchet-screw" ratchet
                 ]
 

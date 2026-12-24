@@ -1,4 +1,4 @@
-module Layout exposing (automatic, back, balance, balanceSteady, barrel, calendar, dateWheel, dialMm, difference, escape, minute, orientation, pawlTeeth, reduction, stemDirection, third)
+module Layout exposing (automatic, back, balance, balanceSteady, barrel, calendar, crownWheel, dateWheel, dialMm, difference, escape, minute, orientation, pawlTeeth, reduction, stemDirection, third)
 
 -- Registered to the pivot centers of the 17jewels 7009A photographs.
 -- The photos have the stem at 9 o'clock on the back, the model at 8.
@@ -68,6 +68,24 @@ automatic =
 
 reduction =
     back 234 329
+
+
+{-| Captive 34T crown wheel pivot on barrel/train bridge (111 614), placed at
+exact 34:52 pitch center distance (7.191 mm) from the barrel arbor toward the
+winding stem axis.
+-}
+crownWheel =
+    let
+        ( bx, by ) =
+            barrel
+
+        d =
+            7.191 / 1.37
+
+        a =
+            degrees -105
+    in
+    ( bx + d * cos a, by + d * sin a )
 
 
 minute =

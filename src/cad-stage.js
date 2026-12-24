@@ -142,6 +142,7 @@ const EXPLODE_Z = {
   "train-bridge": 7.6,
   "train-screws": 9.0,
   "ratchet-wheel": 9.6,
+  "crown-wheel": 9.6,
   "click-assembly": 10.2,
   "ratchet-screw": 11.2,
   "balance-complete": 8.4,

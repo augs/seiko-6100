@@ -865,7 +865,7 @@ export function createInspector(oc, assembly, options = {}) {
     );
     for (const [id, check] of drives) motion.set(id, check);
   }
-  // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 14L/64T → Third 10L/75T → Fourth 8L)
+  // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 12L/80T → Third 10L/60T → Fourth 8L)
   motion.set("train-pitch", () => {
     const barMeta = partMeta.get("barrel-complete");
     const thMeta = partMeta.get("third-wheel");
@@ -873,13 +873,13 @@ export function createInspector(oc, assembly, options = {}) {
     const cenS = shapeById.get("center-wheel");
     const thS = shapeById.get("third-wheel");
     const f4S = shapeById.get("fourth-wheel");
-    const stepCenter = (2 * Math.PI) / 64;
+    const stepCenter = (2 * Math.PI) / 80;
     let maxTrainOverlap = 0;
     let minTrainDist = Infinity;
     for (let i = 1; i <= 4; i++) {
       const dCenter = (stepCenter * i) / 4;
-      const dBarrel = -dCenter / 6.0;
-      const dThird = -dCenter * 6.4;
+      const dBarrel = -dCenter / 7.0;
+      const dThird = -dCenter * 8.0;
       const dFourth = dCenter * 60.0;
       const barR = rotateShapeAroundZ(
         oc,
@@ -911,7 +911,7 @@ export function createInspector(oc, assembly, options = {}) {
     return {
       id: "train-pitch",
       name: "9 · Going train coupled pitch",
-      phase: "84:14 · 64:10 · 75:8",
+      phase: "84:12 · 80:10 · 60:8",
       escapeForkDistanceMm: minTrainDist,
       escapeForkOverlapMm3: maxTrainOverlap,
       forkBalanceDistanceMm: minTrainDist,

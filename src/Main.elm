@@ -823,7 +823,7 @@ reserveTime seconds =
 powerPanel m =
     let
         ms =
-            Mainspring.compute Mainspring.seiko7009 m.physics.reserve
+            Mainspring.compute Mainspring.seiko6100 m.physics.reserve
 
         fmt1 v =
             String.fromFloat (toFloat (round (v * 10)) / 10)

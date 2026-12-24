@@ -111,7 +111,7 @@ export function clickCheck({ oc, parts, shapes, build, rotate, measure }) {
     rest,
     stop,
     failures,
-    `Lift ${((cycle.peak * 360) / tau).toFixed(2)}° · drop at ${cycle.drop.toFixed(3)} pitches · locks after ${((cycle.backlash * 360) / 62).toFixed(3)}° reverse · ${winding.length} B-Rep samples`,
+    `Lift ${((cycle.peak * 360) / tau).toFixed(2)}° · drop at ${cycle.drop.toFixed(3)} pitches · locks after ${((cycle.backlash * 360) / 52).toFixed(3)}° reverse · ${winding.length} B-Rep samples`,
   );
 }
 

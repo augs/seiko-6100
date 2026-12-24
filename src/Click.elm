@@ -92,7 +92,7 @@ tip =
         a =
             start + (toFloat tooth + 0.68) * pitch
     in
-    ( bx + 4.267 / 1.37 * cos a, by + 4.267 / 1.37 * sin a )
+    ( bx + 4.2 / 1.37 * cos a, by + 4.2 / 1.37 * sin a )
 
 
 blade : Float -> Path

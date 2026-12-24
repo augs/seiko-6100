@@ -43,6 +43,7 @@ entries =
     , Entry 36 833 666 "barrel" "285 613" "Ratchet wheel"
     , Entry 37 833 852 "bridges" "022 271" "Bridge screws (3)"
     , Entry 38 831 770 "bridges" "111 614" "Barrel and train-wheel bridges"
+    , Entry 39 833 720 "barrel" "111 614" "Captive crown wheel (34T)"
     , Entry 42 833 1196 "barrel" "382 612" "Click and click spring"
     , Entry 43 833 918 "train" "241 613" "Sweep second (fourth) wheel and pinion"
     , Entry 44 833 1130 "barrel" "205 617" "Complete barrel with arbor and mainspring"

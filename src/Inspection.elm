@@ -343,7 +343,7 @@ update msg s =
                             "main-plate,lower-diashock-spring"
 
                         "click" ->
-                            "barrel-complete,ratchet-wheel,ratchet-screw,click-assembly,train-bridge"
+                            "barrel-complete,ratchet-wheel,crown-wheel,ratchet-screw,click-assembly,train-bridge"
 
                         "lid" ->
                             "barrel-complete"
@@ -1011,7 +1011,7 @@ partsTab s =
         , div [ class "segmented part-filter" ]
             [ subsystemPill "All" ""
             , subsystemPill "Escapement" "escape-wheel,pallet-fork,pallet-cock,pallet-screws,balance-complete,balance-cock,balance-screw,stud-screw,upper-diashock-spring,lower-diashock-spring"
-            , subsystemPill "Train" "barrel-complete,center-wheel,center-cock,center-screw,third-wheel,fourth-wheel,train-bridge,train-screws,ratchet-wheel,ratchet-screw,click-assembly"
+            , subsystemPill "Train" "barrel-complete,center-wheel,center-cock,center-screw,third-wheel,fourth-wheel,train-bridge,train-screws,ratchet-wheel,crown-wheel,ratchet-screw,click-assembly"
             , subsystemPill "Keyless" keylessParts
             , subsystemPill "Dial" "dial-holding-ring,eccentric-dial-pins,dial-feet"
             ]

@@ -66,6 +66,7 @@ layers =
         , 1.72
         , 1.522
         , 1.082
+        , 1.38
         , -2.475
         , -0.932
         , -2.022
@@ -154,6 +155,9 @@ motion sample input state =
         ratchet =
             Winding.ratchet input
 
+        crownWheel =
+            -ratchet / Winding.crownToRatchetRatio
+
         drive =
             CadDrive.crown train.elapsed state
 
@@ -161,6 +165,7 @@ motion sample input state =
             [ CadDrive.turn "barrel-complete" train.drum
             , CadDrive.turn "arbor" ratchet
             , CadDrive.turn "ratchet-wheel" ratchet
+            , CadDrive.turn "crown-wheel" crownWheel
             , CadDrive.turn "ratchet-screw" ratchet
             , CadDrive.turn "center-wheel" (train.center - zero.center)
             , CadDrive.turn "third-wheel" (train.third - zero.third)

@@ -581,9 +581,9 @@ mainPlatePart =
         plateBase =
             Prism { outline = platePerimeter, holes = [], zMin = 0, height = mm plateTopZ }
 
-        -- Milled train-side pockets matching Seiko_7009A_Grundplatine.jpg (barrel well stepped to Ø 12.60 mm for 84T flange)
+        -- Milled train-side barrel pocket widened to Ø 12.80 mm for the 61A 84:12 barrel flange
         barrelWell =
-            Cylinder { x = barX, y = barY, zMin = 0.94, radius = 6.3, height = 1.36, bore = 0 }
+            Cylinder { x = barX, y = barY, zMin = 0.94, radius = 6.4, height = 1.36, bore = 0 }
 
         -- One turning tool cuts the flat bottom and breaks the upper edge.
         -- The centre well opens into lands at several different heights.
@@ -964,12 +964,14 @@ mainPlatePart =
                  , Diashock.frame balXY False
                  , Member 0 "banking" (Fuse [ bankPin -1, bankPin 1 ])
                  ]
+                    ++ TrainSubsystem.diafixAssembly thirdXY 0.48 0.36 0.54 0.34 0.055 (degrees 35) False
+                    ++ TrainSubsystem.diafixAssembly escXY 0.48 0.35 0.53 0.33 0.055 (degrees -25) False
                     ++ KeylessSubsystem.plateDialPosts
                 )
     in
     { id = "main-plate"
     , reference = "Base datum"
-    , name = "Main plate with tubes & lower jewels"
+    , name = "Main plate with tubes & lower Diafix jewels"
     , catalogueStep = 0
     , material = NickelSilver
     , solid = solid
@@ -988,7 +990,7 @@ mainPlatePart =
         , ( "Casing diameter", Documented 27.0 (ServiceManual 1 "Casing diameter") )
         , ( "Train datum height", plateTopZ )
         , ( "Pallet tube seating datum (013 186/198)", Inferred 1.36 "Stand-off tubes support the pallet cock" )
-        , ( "Lower escape jewel bore Ø (011 528)", Inferred (2 * mm escapeJewelBore) "0.016 mm diametral sideshake" )
+        , ( "Lower escape jewel bore Ø (011 528 · Diafix)", Inferred (2 * mm escapeJewelBore) "0.016 mm diametral sideshake with 011 206 cap jewel & 015 113 spring" )
         , ( "Lower fork jewel bore Ø (011 505)", Inferred (2 * mm forkJewelBore) "0.016 mm diametral sideshake" )
         , ( "Lower Diashock bore Ø (014 295)", Inferred (2 * mm balanceJewelBore) "0.013 mm diametral sideshake" )
         ]
@@ -999,7 +1001,7 @@ mainPlatePart =
 
 
 
--- PART 2: ESCAPE WHEEL AND PINION (Fig. 46 · 251 012)
+-- PART 2: ESCAPE WHEEL AND PINION (Fig. 46 · 251 613)
 
 
 escapeWheelPart : Perturbation -> Part
@@ -1052,9 +1054,12 @@ escapeWheelPart p =
                 , height = 0.18
                 }
 
-        -- 7-leaf escape pinion ABOVE escape wheel blade (z = 1.98..2.18 mm, matching Seiko_7009A_Raederwerk_seitlich.jpg!)
+        -- 8-leaf escape pinion ABOVE escape wheel blade (z = 1.98..2.18 mm, 96:8 = 12:1 for 21,600 vph)
+        f4 =
+            Train.fourth 21600
+
         pinionOutline =
-            Cycloid.cadOutline 7 84 ((Train.pitch (Train.fourth 21600)).pinion * scaleMm)
+            Cycloid.cadOutline f4.pinion f4.wheel ((Train.pitch f4).pinion * scaleMm)
 
         pinionLocal =
             Prism
@@ -1085,7 +1090,7 @@ escapeWheelPart p =
     in
     { id = "escape-wheel"
     , reference = "251 613"
-    , name = "Escape wheel and pinion"
+    , name = "Escape wheel and pinion (15T / 8L)"
     , catalogueStep = 46
     , material = HardenedSteel
     , solid = solid
@@ -1098,7 +1103,7 @@ escapeWheelPart p =
         [ ( "Tooth count", Documented 15 (PublishedSpec "15-tooth Swiss club-tooth lever wheel") )
         , ( "Wheel outer diameter", Measured (2 * 1.47 * leverScale) 0.08 (TeardownPhoto "17jewels.info + supplied 251 012 macro") )
         , ( "Wheel thickness", Estimated 0.18 "Steel club-tooth escape wheel blade" )
-        , ( "Pinion leaf count", Inferred 7 "84:7 = 12:1 for 21,600 vph" )
+        , ( "Pinion leaf count", Documented 8 (PublishedSpec "61A 96:8 = 12:1 for 21,600 vph") )
         , ( "Straight pivot Ø", Estimated (2 * mm escapePivotRadius) "Straight cylindrical pivots with 0.035 mm congé fillets" )
         , ( "Arbor overall length", Estimated 1.835 "Lower tip z=0.525 to upper tip z=2.360 mm" )
         ]

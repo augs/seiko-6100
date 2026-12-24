@@ -171,7 +171,7 @@ function checkRatchet(assembly, winding) {
   const radii = rim.outline.map(([x, y]) => Math.hypot(x, y));
   const outer = Math.max(...radii);
   const crests = radii.filter((r) => outer - r < 1e-6).length;
-  assert.equal(crests, 62);
+  assert.equal(crests, 52);
   assert.ok(
     radii.filter((r) => outer - r < 0.04).length >= 5 * crests,
     "Narrow ratchet crowns",
@@ -180,9 +180,14 @@ function checkRatchet(assembly, winding) {
   for (const [idx, { motions }] of winding.entries()) {
     const deg = idx - 360;
     const expected = deg > 0 ? ((deg * Math.PI) / 180) * (34 / 52) : 0;
+    const expectedCrown = deg > 0 ? -((deg * Math.PI) / 180) : 0;
     assert.ok(
       Math.abs(motions["ratchet-wheel"].radians - expected) < 1e-7,
       `Manual wind ratio drift at ${deg}°`,
+    );
+    assert.ok(
+      Math.abs(motions["crown-wheel"].radians - expectedCrown) < 1e-7,
+      `Crown wheel ratio drift at ${deg}°`,
     );
     assert.equal(motions["arbor"].radians, motions["ratchet-wheel"].radians);
     assert.equal(
