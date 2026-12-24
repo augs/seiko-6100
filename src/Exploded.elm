@@ -847,7 +847,7 @@ disassemblyView spec elapsed crown s =
 
                 Disassembly.DisconnectCell ->
                     div [ class "checkpoint-box" ]
-                        [ button [ class "danger-btn", onClick DisconnectPowerCell ] [ text "Disconnect MT920 cell (power off)" ] ]
+                        [ button [ class "danger-btn", onClick DisconnectPowerCell ] [ text "Disconnect battery cell (power off)" ] ]
 
         stepRow step =
             let

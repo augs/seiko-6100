@@ -15,14 +15,15 @@ module Caliber exposing
     , prevStep
     , seiko6100A
     , seiko6106A
+    , seiko8F56A
     )
 
 {-| Reusable multi-caliber movement registry.
 
 Designed to accommodate mechanical (manual-wind and automatic) as well as
-quartz/solar-quartz calibers (such as Citizen Eco-Drive A710) under one unified
-3D viewer, Open CASCADE CAD bundle loader, and interactive Disassembly /
-Lubrication / Reassembly service studio.
+quartz/solar-quartz calibers (such as Seiko 8F56A HAQ Perpetual Calendar GMT
+and Citizen Eco-Drive A710G) under one unified 3D viewer, Open CASCADE CAD
+bundle loader, and interactive Disassembly / Lubrication / Reassembly studio.
 
 -}
 
@@ -30,6 +31,7 @@ import Cad
 import CadScene
 import Caliber6106A
 import CaliberCitizenA710
+import CaliberSeiko8F56
 import Catalogue
 import Disassembly
 import Geometry exposing (Node)
@@ -299,10 +301,68 @@ citizenA710G =
     }
 
 
+seiko8F56A : Spec
+seiko8F56A =
+    let
+        p =
+            Profile "Seiko 8F56A" 26.4 4.8 3600 4
+    in
+    { id = "seiko-8f56a"
+    , brand = "SEIKO"
+    , code = "8F56A"
+    , subtitle = "Perpetual Calendar to 2100 · True GMT · 196,608 Hz HAQ (±20 s/yr)"
+    , badge = "HAQ · GMT · Perp"
+    , drive =
+        Quartz
+            { freqHz = 196608
+            , powerSource = "BR2412 / CR2412 3V Lithium (~10 yr) · Ultrasonic Cal"
+            , stepIntervalSec = 1.0
+            }
+    , profile = p
+    , capabilities =
+        { hasEscapementBench = False
+        , hasGearMeshing = False
+        , hasCadVerify = True
+        , hasAutoWinding = False
+        , hasDayDate = False
+        , hasHacking = True
+        , isQuartz = True
+        }
+    , bundleBase = "./calibers/seiko-8f56a/cad-nominal"
+    , parts =
+        [ PartGroup "all" "Boxes" "Full movement" 1 ""
+        , PartGroup "pointers" "Watch" "Hands (4-hand GMT)" 2 "24-hour GMT, independent jumping local hour, minute, and 1 Hz sweep second hands (second hand pulses in 5 s intervals for leap-year readout)."
+        , PartGroup "dial" "CircleDot" "GMT dial & holding ring" 2 "3 o'clock calendar window GMT dial and 0884 166 perimeter holding ring."
+        , PartGroup "calendar" "CalendarDays" "Perpetual calendar (to 2100)" 2 "Screwless bayonet date dial guard (0808 127), 0878 356 date dial, 0810 116 date jumper, and 0195 014 calendar plate."
+        , PartGroup "gmt" "Clock3" "24-hour GMT & jumping hour" 2 "24-hour clutch (0273 113), hour wheel with side lube hole (0273 114), 1019 114 24H wheel, 0802 116 date driver, and 0168 011/013/014 Click-1 jumping-hour correctors."
+        , PartGroup "ultrasonic" "Aperture" "Ultrasonic piezo motor" 3 "Dry piezoelectric ultrasonic stator unit (4234 115) and 4062 117 ultrasonic rotor with plastic pinion driving the perpetual calendar."
+        , PartGroup "power" "Disc3" "BR2412 / CR2412 3V battery" 3 "Full-width Ø24.5 × 1.2 mm 3.0 V lithium cell (~10-year life) with white crown-arrow insulator — pull crown to Click 1 and remove first."
+        , PartGroup "electronics" "Layers" "196,608 Hz HAQ circuit & cover" 3 "4461 026 cover (4 hooks), 4003 091 196 kHz circuit block (AC / Ø / Y / M / D pads, ±20 s/yr), and 4281 115 / 119 contact springs."
+        , PartGroup "motor" "Orbit" "Step motor (1 Hz time)" 3 "4002 115 coil block (3.6–4.0 kΩ), 4239 115 permalloy stator, and 4146 116 2-pole magnetic rotor."
+        , PartGroup "train" "Cog" "Step-down gear train" 3 "0125 254 four-jewel train bridge, fifth (0701 116), fourth (0241 167), third (0231 116), and center (0221 122) wheels."
+        , PartGroup "stem" "SlidersHorizontal" "Keyless & hacking lever" 3 "0351 196 stem, 0282 117 clutch, 0383 116 setting lever, 0384 116 yoke, 0388 116 guard, and 0391 115 train wheel setting lever."
+        , PartGroup "main-plate" "CircleDot" "Main plate (0100 138)" 3 "Ø26.4 × 25.6 mm (24.8 mm casing) 4-jewel chassis — service on S-680 holder to protect gold screw pins."
+        ]
+    , dialOrder = [ "all", "pointers", "dial", "calendar", "gmt", "ultrasonic", "main-plate" ]
+    , backOrder = [ "all", "power", "electronics", "motor", "train", "stem", "ultrasonic", "main-plate" ]
+    , catalogue = CaliberSeiko8F56.catalogue
+    , disassemblyPhases = CaliberSeiko8F56.disassemblyPhases
+    , disassemblySteps = CaliberSeiko8F56.disassemblySteps
+    , reassemblyPhases = CaliberSeiko8F56.reassemblyPhases
+    , reassemblySteps = CaliberSeiko8F56.reassemblySteps
+    , lubricationPoints = CaliberSeiko8F56.lubricationPoints
+    , cadLayers = CaliberSeiko8F56.layers
+    , cadAssembly = CaliberSeiko8F56.assembly
+    , cadAssemblyJson = Cad.encodeAssembly CaliberSeiko8F56.assembly
+    , pigment = CaliberSeiko8F56.pigment
+    }
+
+
 all : List Spec
 all =
     [ seiko6100A
     , seiko6106A
+    , seiko8F56A
     , citizenA710G
     ]
 
@@ -317,9 +377,16 @@ byId target =
     let
         normalized =
             String.toLower (String.trim target)
+
+        matches c =
+            let
+                codeLower =
+                    String.toLower c.code
+            in
+            c.id == normalized || codeLower == normalized || String.dropRight 1 codeLower == normalized
     in
     all
-        |> List.filter (\c -> c.id == normalized || String.toLower c.code == normalized)
+        |> List.filter matches
         |> List.head
         |> Maybe.withDefault default
 

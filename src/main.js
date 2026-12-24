@@ -116,7 +116,12 @@ customElements.define("pdf-page", PdfPage);
 customElements.define("cad-stage", CadStage);
 const LEGACY_CHECKLIST_KEY = "seiko-6100-reassembly-checklist";
 const LEGACY_DISASSEMBLY_KEY = "seiko-6100-disassembly-checklist";
-const CALIBER_IDS = ["seiko-6100a", "seiko-6106a", "citizen-a710g"];
+const CALIBER_IDS = [
+  "seiko-6100a",
+  "seiko-6106a",
+  "seiko-8f56a",
+  "citizen-a710g",
+];
 
 function checklistKey(caliber, kind) {
   return `caliber-studio:${caliber}:${kind}`;

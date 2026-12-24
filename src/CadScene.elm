@@ -204,5 +204,12 @@ quartzMotion clock pulses =
             , CadDrive.turn "a710-third" (-tauVal * pulses / 450)
             , CadDrive.turn "a710-cannon-pinion" (-tauVal * clock / 3600)
             , CadDrive.turn "a710-hour-wheel" (-tauVal * clock / 43200)
+            , CadDrive.turn "s8f56-rotor" (pi * pulses)
+            , CadDrive.turn "s8f56-fifth" (-tauVal * pulses / 10)
+            , CadDrive.turn "s8f56-fourth" (tauVal * pulses / 60)
+            , CadDrive.turn "s8f56-third" (-tauVal * pulses / 450)
+            , CadDrive.turn "s8f56-center" (-tauVal * clock / 3600)
+            , CadDrive.turn "s8f56-hour-wheel" (-tauVal * clock / 43200)
+            , CadDrive.turn "s8f56-24h-clutch" (-tauVal * clock / 86400)
             ]
         }

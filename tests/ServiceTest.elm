@@ -227,17 +227,21 @@ suite =
                     , \_ -> Expect.equal Disassembly.stepCount (Disassembly.completedCount handedOff.disassemblyChecked)
                     ]
                     ()
-        , test "Caliber registry exposes Seiko 6100A, 6106A, and Citizen A710G with unique IDs and valid lookups" <|
+        , test "Caliber registry exposes Seiko 6100A, 6106A, 8F56A, and Citizen A710G with unique IDs and valid lookups" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal [ "seiko-6100a", "seiko-6106a", "citizen-a710g" ] (List.map .id Caliber.all)
+                    [ \_ -> Expect.equal [ "seiko-6100a", "seiko-6106a", "seiko-8f56a", "citizen-a710g" ] (List.map .id Caliber.all)
                     , \_ -> Expect.equal "seiko-6106a" (Caliber.byId "6106A").id
+                    , \_ -> Expect.equal "seiko-8f56a" (Caliber.byId "8F56").id
+                    , \_ -> Expect.equal "seiko-8f56a" (Caliber.byId "8F56A").id
                     , \_ -> Expect.equal "citizen-a710g" (Caliber.byId "A710G").id
                     , \_ -> Expect.equal "seiko-6100a" (Caliber.byId "unknown").id
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasAutoWinding
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasDayDate
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasHacking
                     , \_ -> Expect.equal False Caliber.seiko6100A.capabilities.hasAutoWinding
+                    , \_ -> Expect.equal True Caliber.seiko8F56A.capabilities.isQuartz
+                    , \_ -> Expect.equal False Caliber.seiko8F56A.capabilities.hasEscapementBench
                     , \_ -> Expect.equal True Caliber.citizenA710G.capabilities.isQuartz
                     , \_ -> Expect.equal False Caliber.citizenA710G.capabilities.hasEscapementBench
                     ]
@@ -310,6 +314,68 @@ suite =
                     , \_ -> Expect.equal True (stepOf 26 < stepOf 27)
                     , \_ -> Expect.equal True (stepOf 27 < stepOf 40)
                     , \_ -> Expect.equal True (stepOf 5 < stepOf 8)
+                    ]
+                    ()
+        , test "Seiko 8F56A enforces BR2412 disconnect first, dry ultrasonic motor, side hour-wheel lube hole, and AC/perpetual calendar reset" <|
+            \_ ->
+                let
+                    spec =
+                        Caliber.seiko8F56A
+
+                    stepOf cadStep =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> List.member cadStep s.activeCadSteps)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    disconnectId =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> s.action == Disassembly.DisconnectCell)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    hasEsdBeacon =
+                        spec.disassemblySteps
+                            |> List.concatMap .beacons
+                            |> List.any (\b -> b.risk == Disassembly.EsdHazard)
+
+                    hasAcReset =
+                        List.any (\s -> s.checkpoint == Reassembly.AcReset) spec.reassemblySteps
+
+                    isOil id targetOil =
+                        Lubrication.byIdIn spec.lubricationPoints id
+                            |> Maybe.map (\sp -> sp.oil == targetOil)
+                            |> Maybe.withDefault False
+
+                    totalDis =
+                        List.length spec.disassemblySteps
+
+                    atEnd =
+                        Exploded.initial
+                            |> Exploded.withDisassemblyChecklistFor spec (List.range 1 (totalDis - 1))
+                            |> Exploded.updateFor spec (Exploded.Choose Exploded.Disassembly)
+
+                    handedOff =
+                        Exploded.updateFor spec Exploded.CompleteDisassemblyAndNext atEnd
+                in
+                Expect.all
+                    [ \_ -> Expect.equal 1 disconnectId
+                    , \_ -> Expect.equal True (disconnectId < stepOf 8)
+                    , \_ -> Expect.equal True (disconnectId < stepOf 13)
+                    , \_ -> Expect.equal True (stepOf 7 < stepOf 8)
+                    , \_ -> Expect.equal True (stepOf 8 < stepOf 28)
+                    , \_ -> Expect.equal True (stepOf 31 < stepOf 35)
+                    , \_ -> Expect.equal True hasEsdBeacon
+                    , \_ -> Expect.equal True hasAcReset
+                    , \_ -> Expect.equal True (isOil "8f56-dry-ultra-stator" Dry)
+                    , \_ -> Expect.equal True (isOil "8f56-dry-ultra-rotor" Dry)
+                    , \_ -> Expect.equal True (isOil "8f56-dry-coil" Dry)
+                    , \_ -> Expect.equal True (isOil "8f56-dry-pcb" Dry)
+                    , \_ -> Expect.equal True (isOil "8f56-hour-lube-hole" Grease9504)
+                    , \_ -> Expect.equal Exploded.Reassembly handedOff.mode
+                    , \_ -> Expect.equal 1 handedOff.reassemblyStep
                     ]
                     ()
         , test "Citizen A710G enforces MT920 disconnect first, ESD beacons, dry electronics zones, and AC All-Reset checkpoint" <|
