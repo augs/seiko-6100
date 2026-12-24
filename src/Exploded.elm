@@ -749,13 +749,32 @@ serviceModeSwitch spec s =
             [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Disassembly ) ]
             , onClick (Choose Disassembly)
             ]
-            [ text ("Disassembly · " ++ String.fromInt disDone ++ "/" ++ String.fromInt disTotal) ]
+            [ text ("Disassembly · " ++ String.fromInt disDone ++ "/" ++ String.fromInt disTotal ++ " ✓") ]
         , button
             [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Reassembly ) ]
             , onClick (Choose Reassembly)
             ]
-            [ text ("Reassembly · " ++ String.fromInt reasmDone ++ "/" ++ String.fromInt reasmTotal) ]
+            [ text ("Reassembly · " ++ String.fromInt reasmDone ++ "/" ++ String.fromInt reasmTotal ++ " ✓") ]
         ]
+
+
+crownConfigFor : Caliber.Spec -> Crown.Config
+crownConfigFor spec =
+    let
+        kindTag =
+            if spec.capabilities.isQuartz then
+                "Quartz"
+
+            else if spec.capabilities.hasAutoWinding then
+                "Auto"
+
+            else
+                "Manual"
+    in
+    { label = "Cal. " ++ spec.code ++ " · " ++ kindTag
+    , isQuartz = spec.capabilities.isQuartz
+    , canManualWind = not spec.capabilities.isQuartz && not spec.capabilities.hasAutoWinding
+    }
 
 
 sideBadge : Lubrication.Side -> Html Msg
@@ -839,7 +858,7 @@ disassemblyView spec elapsed crown s =
 
                 Disassembly.PullToTime ->
                     div [ class "checkpoint-box" ]
-                        [ Html.map CrownAction (Crown.panel elapsed crown) ]
+                        [ Html.map CrownAction (Crown.panelFor (crownConfigFor spec) elapsed crown) ]
 
                 Disassembly.LetDownSpring ->
                     div [ class "checkpoint-box" ]
@@ -896,7 +915,7 @@ disassemblyView spec elapsed crown s =
         [ div [ class "service-head" ]
             [ serviceModeSwitch spec s
             , div [ class "service-title-row" ]
-                [ span [ class "caption" ] [ text (spec.code ++ " DISASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
+                [ span [ class "caption" ] [ text (spec.code ++ " DISASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total ++ " DONE") ]
                 , button [ class "reset-btn", onClick ResetDisassemblyChecklist, A.title "Clear disassembly checklist" ] [ text "Reset" ]
                 ]
             , div [ class "progress-track" ]
@@ -922,7 +941,9 @@ disassemblyView spec elapsed crown s =
               else
                 div [ class "oil-list" ] (List.map beaconCard current.beacons)
             , actionControls
-            , div [ class "steps" ]
+            ]
+        , div [ class "service-nav" ]
+            [ div [ class "steps" ]
                 [ button [ class "outline", A.disabled (s.disassemblyStep <= 1), onClick (SelectDisassemblyStep (s.disassemblyStep - 1)) ] [ text "‹ Prev" ]
                 , button [ class "gold", onClick CompleteDisassemblyAndNext ]
                     [ text
@@ -930,10 +951,10 @@ disassemblyView spec elapsed crown s =
                             "✓ Start Reassembly →"
 
                          else
-                            "✓ Check & Next ›"
+                            "✓ Done & Next ›"
                         )
                     ]
-                , button [ class "outline", A.disabled (s.disassemblyStep >= total), onClick (SelectDisassemblyStep (s.disassemblyStep + 1)) ] [ text "Next ›" ]
+                , button [ class "outline", A.disabled (s.disassemblyStep >= total), onClick (SelectDisassemblyStep (s.disassemblyStep + 1)) ] [ text "Skip ›" ]
                 ]
             ]
         , div [ class "list checklist-scroll" ]
@@ -985,7 +1006,7 @@ reassemblyView spec elapsed crown s =
 
                 KeylessDetent ->
                     div [ class "checkpoint-box" ]
-                        [ Html.map CrownAction (Crown.panel elapsed crown) ]
+                        [ Html.map CrownAction (Crown.panelFor (crownConfigFor spec) elapsed crown) ]
 
                 WindTrain ->
                     div [ class "checkpoint-box" ]
@@ -1054,7 +1075,7 @@ reassemblyView spec elapsed crown s =
         [ div [ class "service-head" ]
             [ serviceModeSwitch spec s
             , div [ class "service-title-row" ]
-                [ span [ class "caption" ] [ text (spec.code ++ " REASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
+                [ span [ class "caption" ] [ text (spec.code ++ " REASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total ++ " DONE") ]
                 , button [ class "reset-btn", onClick ResetChecklist, A.title "Clear reassembly checklist" ] [ text "Reset" ]
                 ]
             , div [ class "progress-track" ]
@@ -1080,7 +1101,9 @@ reassemblyView spec elapsed crown s =
               else
                 div [ class "oil-list" ] (List.map spotCard stepSpots)
             , checkpointControls
-            , div [ class "steps" ]
+            ]
+        , div [ class "service-nav" ]
+            [ div [ class "steps" ]
                 [ button [ class "outline", A.disabled (s.reassemblyStep <= 1), onClick (SelectStep (s.reassemblyStep - 1)) ] [ text "‹ Prev" ]
                 , button [ class "gold", onClick CompleteAndNext ]
                     [ text
@@ -1088,10 +1111,10 @@ reassemblyView spec elapsed crown s =
                             "✓ Complete"
 
                          else
-                            "✓ Check & Next ›"
+                            "✓ Done & Next ›"
                         )
                     ]
-                , button [ class "outline", A.disabled (s.reassemblyStep >= total), onClick (SelectStep (s.reassemblyStep + 1)) ] [ text "Next ›" ]
+                , button [ class "outline", A.disabled (s.reassemblyStep >= total), onClick (SelectStep (s.reassemblyStep + 1)) ] [ text "Skip ›" ]
                 ]
             ]
         , div [ class "oil-filter-bar" ]
@@ -1148,7 +1171,7 @@ viewFor spec elapsed crown s =
                             div [] [ preset "Pallet cock · 161 805" "Follow the escape wheel and pallet staff into their bearings, then fit the cock and its two 022 468 screws.", div [ class "steps" ] [ phase 1 "Lift", phase 0.55 "Bridge", phase 0 "Seat" ] ]
 
                         Keys ->
-                            Html.map CrownAction (Crown.panel elapsed crown)
+                            Html.map CrownAction (Crown.panelFor (crownConfigFor spec) elapsed crown)
 
                         Plate ->
                             preset "Main plate" "The bearing seats, screw bores, stem slot and reliefs share the pivot layout of the train."

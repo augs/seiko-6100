@@ -72,6 +72,7 @@ type alias Model =
     }
 
 
+
 -- Use the destination throughout a flip, including for the URL and sidebar.
 
 
@@ -1205,10 +1206,10 @@ panel m =
                     [ div [ class "caption selection" ] [ h2 [] [ text a.name ], tool "X" "Clear selection" Reset ]
                     , div [ class "desc" ]
                         [ text
-                            (if a.id == "stem" && m.viewport.crown.cover == Crown.Bare then
+                            (if a.id == "stem" && not m.caliber.capabilities.isQuartz && not m.caliber.capabilities.hasAutoWinding && m.viewport.crown.cover == Crown.Bare then
                                 "Watch the yoke shift the clutch. At click 1, the fine face teeth meet the minute wheel to set the hands."
 
-                             else if a.id == "stem" then
+                             else if a.id == "stem" && not m.caliber.capabilities.isQuartz && not m.caliber.capabilities.hasAutoWinding then
                                 "Turn the crown while pushed in to wind the barrel. Pull to click 1 to set time; sweep seconds keeps running."
 
                              else
@@ -1219,7 +1220,7 @@ panel m =
                         powerPanel m
 
                       else if a.id == "stem" then
-                        Html.map (Camera << Viewport.CrownAction) (Crown.keylessPanel (elapsed m) m.viewport.crown)
+                        Html.map (Camera << Viewport.CrownAction) (Crown.keylessPanelFor (crownConfigFor m.caliber) (elapsed m) m.viewport.crown)
 
                       else
                         text ""
@@ -1255,11 +1256,39 @@ panel m =
                 div [ class "details" ]
                     [ node "details"
                         [ class "crown-collapse" ]
-                        [ node "summary" [ class "caption" ] [ text "CROWN · WIND & SET TIME" ]
-                        , Html.map (Camera << Viewport.CrownAction) (Crown.panel (elapsed m) m.viewport.crown)
+                        [ node "summary"
+                            [ class "caption" ]
+                            [ text
+                                (if m.caliber.capabilities.isQuartz || m.caliber.capabilities.hasAutoWinding then
+                                    "CROWN · SET TIME & HACK"
+
+                                 else
+                                    "CROWN · WIND & SET TIME"
+                                )
+                            ]
+                        , Html.map (Camera << Viewport.CrownAction) (Crown.panelFor (crownConfigFor m.caliber) (elapsed m) m.viewport.crown)
                         ]
                     ]
         ]
+
+
+crownConfigFor : Caliber.Spec -> Crown.Config
+crownConfigFor cal =
+    let
+        kindTag =
+            if cal.capabilities.isQuartz then
+                "Quartz"
+
+            else if cal.capabilities.hasAutoWinding then
+                "Auto"
+
+            else
+                "Manual"
+    in
+    { label = "Cal. " ++ cal.code ++ " · " ++ kindTag
+    , isQuartz = cal.capabilities.isQuartz
+    , canManualWind = not cal.capabilities.isQuartz && not cal.capabilities.hasAutoWinding
+    }
 
 
 isMesh m =

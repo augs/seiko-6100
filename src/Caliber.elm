@@ -448,4 +448,14 @@ driveSummary spec =
             windLabel ++ hackLabel ++ " · " ++ info.shock
 
         Quartz info ->
-            String.fromInt info.freqHz ++ " Hz Quartz · " ++ info.powerSource
+            let
+                freqStr =
+                    if info.freqHz >= 1000 then
+                        String.fromInt (info.freqHz // 1000)
+                            ++ ","
+                            ++ String.padLeft 3 '0' (String.fromInt (modBy 1000 info.freqHz))
+
+                    else
+                        String.fromInt info.freqHz
+            in
+            freqStr ++ " Hz Quartz · " ++ info.powerSource

@@ -1,4 +1,4 @@
-module Crown exposing (Action(..), Cover(..), Position(..), State, adjusted, advance, detentIndex, initial, keylessPanel, moving, panel, readout, setHands, synchronize, update)
+module Crown exposing (Action(..), Config, Cover(..), Position(..), State, adjusted, advance, detentIndex, initial, keylessPanel, keylessPanelFor, moving, panel, panelFor, readout, setHands, synchronize, update)
 
 import Html exposing (Html, button, div, span, text)
 import Html.Attributes exposing (class)
@@ -281,18 +281,43 @@ advance dt s =
     { s | slide = slide, snap = max 0 (s.snap - 7 * dt) }
 
 
+type alias Config =
+    { label : String
+    , isQuartz : Bool
+    , canManualWind : Bool
+    }
+
+
+defaultConfig : Config
+defaultConfig =
+    { label = "Cal. 61A · Manual"
+    , isQuartz = False
+    , canManualWind = True
+    }
+
+
 panel : Float -> State -> Html Action
 panel =
-    controls True
+    panelFor defaultConfig
 
 
 keylessPanel : Float -> State -> Html Action
 keylessPanel =
-    controls False
+    keylessPanelFor defaultConfig
 
 
-controls : Bool -> Float -> State -> Html Action
-controls showCovers elapsed s =
+panelFor : Config -> Float -> State -> Html Action
+panelFor cfg =
+    controls cfg True
+
+
+keylessPanelFor : Config -> Float -> State -> Html Action
+keylessPanelFor cfg =
+    controls cfg False
+
+
+controls : Config -> Bool -> Float -> State -> Html Action
+controls cfg showCovers elapsed s =
     let
         face =
             readout elapsed s
@@ -328,6 +353,30 @@ controls showCovers elapsed s =
 
         turn msg name =
             button [ class "outline", onClick msg ] [ text name ]
+
+        detent0Label =
+            if cfg.canManualWind then
+                "0 · Wind"
+
+            else
+                "0 · Run"
+
+        detent1Label =
+            if cfg.isQuartz then
+                "1 · Set / Hack"
+
+            else if not cfg.canManualWind then
+                "1 · Time / Hack"
+
+            else
+                "1 · Time"
+
+        inActions =
+            if cfg.canManualWind then
+                [ turn (WindCrown 1) "Wind +1 turn", turn (WindCrown 4) "Wind +4 turns" ]
+
+            else
+                [ button [ class "outline", onClick (Pull Time) ] [ text "Pull to Click 1 (Set / Hack)" ] ]
     in
     div [ class "keyless" ]
         [ if showCovers then
@@ -335,12 +384,12 @@ controls showCovers elapsed s =
 
           else
             text ""
-        , div [ class "spec" ] [ span [] [ text (digits face.hour ++ ":" ++ digits face.minute) ], Html.strong [] [ text "Cal. 61A · Manual" ] ]
-        , div [ class "segmented" ] [ detent In "0 · Wind", detent Time "1 · Time" ]
+        , div [ class "spec" ] [ span [] [ text (digits face.hour ++ ":" ++ digits face.minute) ], Html.strong [] [ text cfg.label ] ]
+        , div [ class "segmented" ] [ detent In detent0Label, detent Time detent1Label ]
         , div [ class "actions adjust" ]
             (case s.position of
                 In ->
-                    [ turn (WindCrown 1) "Wind +1 turn", turn (WindCrown 4) "Wind +4 turns" ]
+                    inActions
 
                 Time ->
                     [ turn (Turn -60) "−1 h", turn (Turn 60) "+1 h", turn (Turn 1) "+1 m" ]
