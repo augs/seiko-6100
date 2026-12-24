@@ -1,0 +1,126 @@
+.app.comparing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(356px, 38vw, 760px);
+  grid-template-rows: 68px minmax(0, 1fr);
+}
+.comparing > aside,
+.comparing .scrim {
+  display: none;
+}
+.comparing main {
+  grid-area: 2/1;
+  min-height: 0;
+  height: auto;
+}
+.comparing .reserve-button,
+.comparing .mesh-legend {
+  display: none;
+}
+.comparing .manual-pane {
+  display: flex;
+  flex-direction: column;
+  background: #14161b;
+  border-left: 1px solid var(--line);
+  grid-area: 2/2;
+  min-width: 0;
+  min-height: 0;
+}
+.manual-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 12px var(--mono);
+  color: #bdc2cc;
+  padding: 9px 14px 8px 21px;
+  border-bottom: 1px solid var(--line);
+}
+.manual-head button {
+  font-size: 24px;
+  width: 28px;
+  height: 28px;
+}
+.manual-head span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.manual-pane button:disabled {
+  opacity: 0.38;
+}
+.manual-pane .sheet {
+  margin: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.manual-pane .paper {
+  background: #15181d;
+  scrollbar-width: thin;
+}
+.manual-pane canvas {
+  filter: invert(1) contrast(0.83) brightness(0.94);
+}
+.manual-pane .reference {
+  font-size: clamp(6px, 1.8cqi, 12px);
+  line-height: 1;
+  width: max(2.6%, 9px);
+  padding: 0;
+  border-color: #facb7a;
+}
+.manual-pane .reference.chosen {
+  background: #ffdb93;
+  border: 1px solid #1e1c19;
+  box-shadow:
+    0 0 0 3px #f8be61a0,
+    0 0 0 6px #ebc07244;
+  transform: translate(-50%, -50%) scale(1.18);
+}
+.guide-nav {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  align-items: stretch;
+  gap: 9px;
+  padding: 14px 16px;
+}
+.guide-nav .part-select {
+  margin: 0;
+  min-width: 0;
+}
+.guide-nav button {
+  height: auto;
+  padding: 0 0 3px;
+  font-size: 22px;
+  line-height: 1;
+}
+.manual-number {
+  font: 11px var(--mono);
+  color: var(--gold);
+  text-align: center;
+  grid-column: 1/-1;
+}
+.comparing.focus {
+  grid-template-rows: 0 1fr;
+}
+.comparing .phase-badge {
+  display: none;
+}
+@media (max-width: 790px) {
+  .app.comparing {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55px 52% minmax(0, 1fr);
+  }
+  .comparing .manual-pane {
+    grid-area: 3/1;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .comparing main {
+    grid-area: 2/1;
+  }
+  .manual-head,
+  .manual-number {
+    display: none;
+  }
+  .guide-nav {
+    padding-block: 7px;
+  }
+}

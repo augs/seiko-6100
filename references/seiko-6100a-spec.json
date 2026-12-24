@@ -1,0 +1,63 @@
+{
+  "caliber": "Seiko 6100A (Basic Calibre 61A)",
+  "catalogNo": "61-00-1",
+  "subBrand": "Skyliner (6100-8000)",
+  "factory": "Suwa Seikosha",
+  "specs": {
+    "diameterMm": { "value": 27.0, "provenance": "Documented", "source": "Seiko 61A 21J Parts List p.1" },
+    "maxHeightMm": { "value": 3.55, "provenance": "Documented", "source": "Seiko 61A 21J Parts List p.1" },
+    "frequencyVph": { "value": 21600, "provenance": "Documented", "source": "Seiko 61A 21J Parts List p.1" },
+    "frequencyHz": { "value": 3.0, "provenance": "Documented", "source": "Seiko 61A 21J Parts List p.1" },
+    "jewels": { "value": 21, "provenance": "Documented", "source": "Seiko 61A 21J Parts List p.1-2" },
+    "liftAngleDeg": { "value": 54.5, "provenance": "Documented", "source": "Seiko 61xx family (Mizeni)" },
+    "winding": "manual",
+    "calendar": "none",
+    "shockProtection": "Diashock",
+    "oilRetention": "Diafix (3rd wheel upper/lower + escape wheel upper/lower)",
+    "hacking": "optional (391610 on 6110A / late 6100-8000)"
+  },
+  "mainspring": {
+    "seikoPartNo": "401525",
+    "genericRef": "MS-295P",
+    "heightMm": 1.1,
+    "thicknessMm": 0.12,
+    "lengthMm": 320.0,
+    "barrelInnerDiameterMm": 9.5,
+    "endType": "TON (fixed tongue, non-slipping)",
+    "provenance": "Documented",
+    "source": "Jules Borel / Cas-Ker / EmmyWatch"
+  },
+  "componentHeightsMm": {
+    "cannonPinion_0225612": 1.95,
+    "fourthWheel_0241613": 5.05,
+    "hourWheel_0271612": 1.3,
+    "dialHoldingRing_884520": { "odMm": 29.1, "thicknessMm": 1.1 }
+  },
+  "calibration": {
+    "image": "references/photos/emmywatch-61a-grid-800.png",
+    "imageSizePx": [800, 800],
+    "originPx": [393.5, 400.0],
+    "movementDiameterPx": 781.0,
+    "pxPerMm": 28.9259,
+    "note": "+x right, +y up (back view, sweeping 3rd-wheel bridge horizontal)"
+  },
+  "pivotsMm": {
+    "centerAndFourth": [0.0, 0.0],
+    "barrel": [2.78, 6.64],
+    "crownWheel": [-5.1, 5.53],
+    "clickPivot": [-2.37, 10.3],
+    "thirdWheel": [-4.06, -0.69],
+    "escapeWheel": [-1.47, -3.98],
+    "palletFork": [1.57, -4.63],
+    "balanceWheel": [5.0, -5.53]
+  },
+  "gearTrain": [
+    { "pair": "barrel_to_center", "driver": 84, "driven": 12, "centerDistMm": 7.2, "moduleMm": 0.1499, "provenance": "driven counted (6106-17); driver inferred" },
+    { "pair": "center_to_third", "driver": 80, "driven": 10, "centerDistMm": 4.12, "moduleMm": 0.0916, "provenance": "driver counted (6106-17); driven solved (60:1)" },
+    { "pair": "third_to_fourth", "driver": 60, "driven": 8, "centerDistMm": 4.12, "moduleMm": 0.1212, "provenance": "driver counted (6106-15); driven solved (60:1)" },
+    { "pair": "fourth_to_escape", "driver": 96, "driven": 8, "centerDistMm": 4.24, "moduleMm": 0.0815, "provenance": "both counted (6106-15)" },
+    { "pair": "escape_wheel", "teeth": 15, "centerDistToPalletMm": 3.11, "provenance": "counted (61A-1.png, 6106-17)" },
+    { "pair": "crown_to_ratchet", "driver": 34, "driven": 52, "centerDistMm": 7.96, "moduleMm": 0.1851, "provenance": "measured via FFT & visual count (sweetroad-6100-8000-10.jpg)" },
+    { "pair": "setting_wheel_281611", "teeth": 19, "provenance": "counted (6106-20)" }
+  ]
+}

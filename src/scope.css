@@ -1,0 +1,133 @@
+.bench-panel:has(.rate-controls) .details {
+  display: none;
+}
+.rate-controls .caption span {
+  color: var(--gold);
+  font: 11px var(--mono);
+  letter-spacing: 0;
+}
+.rate-controls .outline {
+  width: 100%;
+}
+.bench-panel .rate-controls .caption {
+  font-size: 10px;
+  margin: 7px 0 0;
+}
+.sample-data {
+  border-top: 1px solid var(--line);
+  margin-top: 17px;
+  padding-top: 6px;
+}
+.sample-data table {
+  border-collapse: collapse;
+  width: 100%;
+  font: 11px var(--mono);
+  color: #cdd1da;
+  margin-bottom: 13px;
+}
+.sample-data td,
+.sample-data th {
+  border-bottom: 1px solid var(--line);
+  height: 26px;
+  text-align: right;
+}
+.sample-data th {
+  color: #929ca7;
+  font-weight: 400;
+}
+.sample-data :is(td, th):first-child {
+  text-align: left;
+  font:
+    12px "Noto Sans Display Variable",
+    sans-serif;
+}
+.sample-data a {
+  color: var(--gold);
+}
+.timegraph {
+  position: absolute;
+  left: 50%;
+  bottom: 125px;
+  transform: translateX(-50%);
+  width: min(635px, 100% - 170px);
+  border: 1px solid #40434c;
+  border-radius: 12px;
+  background: #15191eea;
+  box-shadow: 0 8px 28px #0002;
+  padding: 10px 15px;
+  display: grid;
+  gap: 7px;
+}
+.readings,
+.scope-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.reading,
+.scope-foot {
+  font: 11px var(--mono);
+  color: #9da5b2;
+}
+.reading strong {
+  font-size: 16px;
+  color: #eee;
+  font-weight: 400;
+  margin: 0 6px 0 10px;
+}
+.plot {
+  height: 57px;
+  border-radius: 3px;
+  overflow: hidden;
+  background:
+    linear-gradient(#566a8240 1px, transparent 1px),
+    linear-gradient(90deg, #59698140 1px, transparent 1px), #0b0e13;
+  background-size:
+    100% 14px,
+    22px 100%;
+}
+.timeplot {
+  width: 100%;
+  height: 100%;
+}
+.scope-foot {
+  font-size: 10px;
+}
+.bench-panel .label-switch {
+  white-space: nowrap;
+}
+@media (max-height: 850px) {
+  .timegraph {
+    bottom: 112px;
+  }
+  .rate-controls .trim input {
+    margin-bottom: 0;
+  }
+  .sample-data td {
+    height: 21px;
+  }
+}
+@media (max-width: 650px) {
+  .timegraph {
+    bottom: 90px;
+    width: 94%;
+    padding: 8px;
+  }
+  .reading,
+  .scope-foot {
+    font-size: 9px;
+  }
+  .reading span {
+    display: block;
+  }
+  .reading strong {
+    font-size: 14px;
+    margin-left: 0;
+  }
+  .plot {
+    height: 46px;
+  }
+  .scope-foot {
+    font-size: 8px;
+  }
+}

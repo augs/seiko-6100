@@ -1,0 +1,96 @@
+.mesh-mode watch-stage {
+  mask-image: linear-gradient(transparent 0, #000 17% 76%, transparent 100%);
+  cursor: ew-resize;
+}
+.pair-panel .caption {
+  letter-spacing: 1px;
+}
+.pair {
+  width: 100%;
+  height: 40px;
+  font-size: 13px;
+  letter-spacing: -0.15px;
+  color: #bdc3ce;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+.pair span {
+  color: #9ea7b3;
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+.pair.chosen {
+  background: #edb76019;
+  box-shadow: inset 0 0 0 1px #edb7602a;
+}
+.pair.chosen,
+.pair.chosen span {
+  color: var(--gold);
+}
+.mesh-note {
+  color: #9399a1;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 14px;
+}
+.mesh-lines {
+  pointer-events: none;
+  overflow: hidden;
+}
+.mesh-lines .trace {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.trace {
+  filter: drop-shadow(0 1px 2px #0b1218);
+}
+.mesh-legend {
+  position: absolute;
+  top: 25px;
+  right: 22px;
+  font-size: 11px;
+  color: #e1e5eb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  background: #14171ee3;
+  border-radius: 7px;
+}
+.mesh-legend span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mesh-legend span:before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  border-bottom: 1px dashed;
+}
+.mesh-legend span + span:before {
+  border-bottom: 2px solid #73ebc7;
+}
+@media (max-height: 870px) {
+  .pair {
+    height: 34px;
+  }
+}
+@media (max-width: 1100px) {
+  .pair {
+    font-size: 12px;
+  }
+  .pair span {
+    font-size: 10.5px;
+  }
+  .mesh-legend {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .mesh-mode watch-stage {
+    mask-image: linear-gradient(transparent 3%, #000 21% 73%, transparent 90%);
+  }
+}

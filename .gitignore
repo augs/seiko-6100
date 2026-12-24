@@ -1,0 +1,21 @@
+node_modules/
+dist/
+elm-stuff/
+public/elm.js
+public/LICENSE.txt
+public/CREDITS.md
+public/wasm/
+public/occt.wasm
+.DS_Store
+/result
+/result-*
+.direnv/
+.env
+.env.*
+npm-debug.log*
+
+# Third-party reference scans/photos (keep locally, do not redistribute under MIT)
+references/pdfs/
+references/pdf-pages/
+references/photos/
+references/youtube/

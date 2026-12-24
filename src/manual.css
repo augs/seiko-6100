@@ -1,0 +1,137 @@
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 14px;
+  background: #030407b8;
+  backdrop-filter: blur(6px);
+}
+.backdrop,
+.backdrop:hover {
+  position: absolute;
+  inset: 0;
+  background: none;
+}
+.dialog {
+  position: relative;
+  max-width: 100%;
+  width: 515px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  border-radius: 16px;
+  padding: 24px 26px 26px;
+  background: #191c22;
+  border: 1px solid #393e46;
+  box-shadow: 0 20px 70px #0008;
+  scrollbar-width: thin;
+  line-height: 1.55;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.head h2 {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  font-weight: 590;
+}
+.head .tool {
+  font: 26px Arial;
+  margin-right: -9px;
+}
+.dialog p {
+  color: #b8bfc8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.dialog a,
+summary {
+  color: var(--gold);
+}
+.dialog button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  overflow: hidden;
+  min-height: 0;
+  background: #101216;
+  flex: 1;
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.paper.dragging {
+  cursor: grabbing;
+}
+.paper canvas {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.sheet {
+  min-height: 0;
+  flex: 1;
+  display: flex;
+}
+.document {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  will-change: transform;
+}
+/* The 600 × 847 catalogue scans have 46 pt of spare paper
+   above the drawing and 17 pt below. Keep markers on the full scan. */
+.document:has(.reference) {
+  width: min(100%, calc(100cqh * 600 / 784));
+  translate: 0 -1.71%;
+  transform-origin: center 51.71%;
+}
+.document pdf-page {
+  display: block;
+}
+.reference {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: clamp(16px, 2.35%, 32px);
+  aspect-ratio: 1;
+  color: #1d170d;
+  background: var(--gold);
+  font: 600 clamp(9px, 1vw, 12px) var(--mono);
+  border: 1px solid #7c5c2b;
+}
+.reference:hover,
+.reference:active {
+  background: #1d1813;
+  color: var(--gold);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+.dialog pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  font: 12px/1.65 var(--mono);
+  color: #b4bbc6;
+  max-height: 200px;
+}
+.details .caption {
+  letter-spacing: 1px;
+}
+@media (max-width: 540px) {
+  .dialog {
+    padding: 15px;
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "seiko-6100",
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "A working Seiko 6100A (Cal. 61A) mechanical watch movement in Elm and Open CASCADE CAD",
+  "scripts": {
+    "test": "elm-test",
+    "dev": "npm run elm && vite",
+    "elm": "npm run assets && node cad/bake.mjs --ensure && elm make src/Main.elm --output=public/elm.js",
+    "build": "npm run elm -- --optimize && vite build --base=./",
+    "assets": "node scripts/assets.mjs",
+    "format:check": "prettier --check \"src/*.{js,css}\" \"cad/*.mjs\" \"scripts/*.mjs\" index.html",
+    "verify:cad": "node cad/verify.mjs",
+    "bake:cad": "node cad/bake.mjs",
+    "preview:cad": "node cad/bake.mjs --preview && elm make src/Main.elm --optimize --output=elm-stuff/preview.js && mv elm-stuff/preview.js public/elm.js",
+    "check:cad-sync": "node cad/bake.mjs --check && node cad/check-bake.mjs && node cad/check-scene.mjs",
+    "export:step": "node cad/verify.mjs --step dist/seiko-6100a-caliber.step --report dist/verification-report.json"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/jost": "^5.3.1",
+    "@fontsource-variable/noto-sans-display": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "lucide": "^1.90.0",
+    "pdfjs-dist": "^6.5.438",
+    "replicad-opencascadejs": "^1.2.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "elm": "0.19.2-0",
+    "elm-test": "0.19.2-1",
+    "prettier": "^3.10.2",
+    "vite": "^8.4.4"
+  },
+  "repository": "github:augs/seiko-6100",
+  "private": true
+}
