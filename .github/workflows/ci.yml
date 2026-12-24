@@ -39,7 +39,7 @@ jobs:
       - name: Build production bundle
         run: npm run build
       - name: Verify built dist CAD parity
-        run: node cad/check-scene.mjs --dist
+        run: PATH="$PWD/node_modules/.bin:$PATH" node cad/check-scene.mjs --dist
       - name: Upload Pages artifact
         id: upload
         if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
