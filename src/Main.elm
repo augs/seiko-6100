@@ -4,13 +4,15 @@ import Acoustics
 import Bench
 import Browser
 import Browser.Events
+import Caliber
 import Catalogue
 import Crown
+import Dict exposing (Dict)
 import Dynamics
 import Exploded
 import Html exposing (..)
 import Html.Attributes exposing (..)
-import Html.Events exposing (onClick)
+import Html.Events exposing (onClick, onInput)
 import Html.Lazy exposing (lazy, lazy4)
 import Inspection as CadInspection
 import Json.Decode as D
@@ -34,8 +36,21 @@ type Inspection
     | CadView CadInspection.State
 
 
+type alias Route =
+    { tab : String
+    , caliber : String
+    }
+
+
+type alias ChecklistSave =
+    { caliber : String
+    , steps : List Int
+    }
+
+
 type alias Model =
-    { profile : Profile
+    { caliber : Caliber.Spec
+    , profile : Profile
     , selected : String
     , hidden : List String
     , peeled : List String
@@ -49,29 +64,12 @@ type alias Model =
     , physics : Dynamics.State
     , manual : Manual.State
     , inspection : Inspection
+    , savedChecklists : Dict String (List Int)
+    , savedDisassemblyChecklists : Dict String (List Int)
     , zone : Time.Zone
     , now : Time.Posix
     , lastFrame : Maybe Time.Posix
     }
-
-
-type alias Part =
-    { id : String, icon : String, name : String, page : Int, detail : String }
-
-
-parts p =
-    [ Part "all" "Boxes" "Full movement" 1 ""
-    , Part "pointers" "Watch" "Hands" 2 "Faceted baton hour and minute hands with cream lume, plus sweep seconds hand pressed directly onto the fourth wheel arbor."
-    , Part "dial" "CircleDot" "Dial" 2 "Skyliner 6100-8000 time-only dial with raised Seiko wordmark, applied baton indices at all 12 hours, Suwa Seikosha mark, and brazed dial feet."
-    , Part "stem" "SlidersHorizontal" "Keyless & motion works" 2 "Two-position manual-wind keyless works and motion works: crown in winds the barrel via the 34T crown wheel and 52T ratchet; click 1 sets the hands while sweep seconds keeps running."
-    , Part "main-plate" "CircleDot" "Main plate" 3 "The foundation of the movement, with machined recesses, locating pins and lower jewel bearings."
-    , Part "bridges" "Layers" "Bridges" 3 "The barrel/train bridge (111 614), center wheel bridge (122 612), and pallet cock (161 805) support the upper pivots."
-    , Part "escape" "GitFork" "Escapement" 3 "The jewelled pallet fork (301 611) alternately locks and impulses the 15-tooth club escape wheel (251 613) six times per second."
-    , Part "balance" "Aperture" "Balance complete" 3 ("The wheel, hairspring, regulator and balance cock (171 524) lift together. The spiral hairspring returns the balance toward center, giving " ++ String.fromFloat (toFloat p.rate / 7200) ++ " oscillations per second.")
-    , Part "train" "Cog" "Gear train" 3 "Center wheel (224 613, 1 rev/h), third wheel (231 617), and sweep fourth wheel (241 613, 1 rev/min) transmit barrel torque to the escapement."
-    , Part "barrel" "Disc3" "Mainspring barrel" 3 "Complete barrel (205 617) housing the manual-wind fixed-end mainspring, 52T ratchet wheel (285 613), and click spring (382 612)."
-    ]
-
 
 
 -- Use the destination throughout a flip, including for the URL and sidebar.
@@ -86,17 +84,18 @@ dialSide v =
             cos v.x * cos v.y < 0
 
 
+orderedParts : Model -> List Caliber.PartGroup
 orderedParts m =
     let
         allParts =
-            parts m.profile
+            m.caliber.parts
 
         order =
             if dialSide m.viewport then
-                [ "all", "pointers", "dial", "stem", "main-plate" ]
+                m.caliber.dialOrder
 
             else
-                [ "all", "bridges", "balance", "barrel", "train", "escape", "main-plate" ]
+                m.caliber.backOrder
 
         find id =
             List.head (List.filter (\a -> a.id == id) allParts)
@@ -104,12 +103,34 @@ orderedParts m =
     List.filterMap find order
 
 
-init p =
-    Model p "all" [] [] False True 1 False False Viewport.initial Acoustics.initial Dynamics.initial Manual.initial Assembly Time.utc (Time.millisToPosix 0) Nothing
+init : Caliber.Spec -> Model
+init cal =
+    Model
+        cal
+        cal.profile
+        "all"
+        []
+        []
+        False
+        True
+        1
+        False
+        False
+        Viewport.initial
+        Acoustics.initial
+        Dynamics.initial
+        Manual.initial
+        Assembly
+        Dict.empty
+        Dict.empty
+        Time.utc
+        (Time.millisToPosix 0)
+        Nothing
 
 
 type Msg
     = Select String
+    | SelectCaliber String
     | ShowPower String
     | Toggle String
     | Isolate
@@ -124,7 +145,7 @@ type Msg
     | Lens Mesh.Msg
     | Speed Float
     | Build Exploded.Msg
-    | RestoreTab String
+    | RestoreRoute Route
     | ShowDial
     | Explode Bool
     | OpenService
@@ -196,27 +217,47 @@ withViewport v m =
                 next
 
 
-port pushTab : String -> Cmd msg
+port pushRoute : Route -> Cmd msg
 
 
-port popTab : (String -> msg) -> Sub msg
+port popRoute : (Route -> msg) -> Sub msg
 
 
-port saveChecklist : List Int -> Cmd msg
+port saveChecklist : ChecklistSave -> Cmd msg
 
 
-port saveDisassemblyChecklist : List Int -> Cmd msg
+port saveDisassemblyChecklist : ChecklistSave -> Cmd msg
 
 
-tabs =
+tabsFor : Caliber.Spec -> List ( String, String, Msg )
+tabsFor cal =
+    let
+        caps =
+            cal.capabilities
+    in
     [ ( "Dial", "Watch", ShowDial )
     , ( "Back", "Box", Explode False )
     , ( "Exploded", "Layers", Explode True )
     , ( "Service", "ClipboardCheck", OpenService )
-    , ( "Escapement", "Aperture", OpenBench )
-    , ( "Meshing", "Cog", OpenMesh )
-    , ( "CAD", "Scan", OpenCad )
     ]
+        ++ (if caps.hasEscapementBench then
+                [ ( "Escapement", "Aperture", OpenBench ) ]
+
+            else
+                []
+           )
+        ++ (if caps.hasGearMeshing then
+                [ ( "Meshing", "Cog", OpenMesh ) ]
+
+            else
+                []
+           )
+        ++ (if caps.hasCadVerify then
+                [ ( "CAD", "Scan", OpenCad ) ]
+
+            else
+                []
+           )
 
 
 activeTab m =
@@ -267,15 +308,114 @@ navigate msg m =
             activeTab next
     in
     case msg of
-        RestoreTab _ ->
+        RestoreRoute _ ->
             ( timed, cmd )
 
         _ ->
-            if tab == activeTab m then
+            if tab == activeTab m && next.caliber.id == m.caliber.id then
                 ( timed, cmd )
 
             else
-                ( timed, Cmd.batch [ cmd, pushTab (String.toLower tab) ] )
+                ( timed, Cmd.batch [ cmd, pushRoute { tab = String.toLower tab, caliber = next.caliber.id } ] )
+
+
+switchCaliber : String -> Model -> Model
+switchCaliber id m =
+    let
+        target =
+            Caliber.byId id
+
+        v =
+            m.viewport
+
+        savedReasm =
+            Dict.insert m.caliber.id (Set.toList v.exhibit.checkedSteps) m.savedChecklists
+
+        savedDis =
+            Dict.insert m.caliber.id (Set.toList v.exhibit.disassemblyChecked) m.savedDisassemblyChecklists
+
+        nextReasm =
+            Dict.get target.id savedReasm |> Maybe.withDefault []
+
+        nextDis =
+            Dict.get target.id savedDis |> Maybe.withDefault []
+
+        preservedMode =
+            case v.exhibit.mode of
+                Exploded.Disassembly ->
+                    Exploded.Disassembly
+
+                Exploded.Reassembly ->
+                    Exploded.Reassembly
+
+                Exploded.Stack ->
+                    Exploded.Stack
+
+                Exploded.Plate ->
+                    Exploded.Plate
+
+                _ ->
+                    if target.capabilities.isQuartz then
+                        Exploded.Stack
+
+                    else
+                        v.exhibit.mode
+
+        nextExhibit =
+            Exploded.initial
+                |> Exploded.withChecklistFor target nextReasm
+                |> Exploded.withDisassemblyChecklistFor target nextDis
+                |> Exploded.updateFor target (Exploded.Choose preservedMode)
+
+        nextViewport =
+            let
+                updatedV =
+                    { v | exhibit = nextExhibit }
+            in
+            if m.exploded then
+                Viewport.resetFor target True updatedV
+
+            else
+                updatedV
+
+        nextInspection =
+            case m.inspection of
+                CadView _ ->
+                    if target.capabilities.hasCadVerify then
+                        CadView (CadInspection.initialFor target)
+
+                    else
+                        Assembly
+
+                Regulator _ ->
+                    if target.capabilities.hasEscapementBench then
+                        m.inspection
+
+                    else
+                        Assembly
+
+                Teeth _ ->
+                    if target.capabilities.hasGearMeshing then
+                        Teeth (Mesh.initial target.profile)
+
+                    else
+                        Assembly
+
+                Assembly ->
+                    Assembly
+    in
+    { m
+        | caliber = target
+        , profile = target.profile
+        , selected = "all"
+        , hidden = []
+        , peeled = []
+        , sidebar = False
+        , viewport = nextViewport
+        , inspection = nextInspection
+        , savedChecklists = savedReasm
+        , savedDisassemblyChecklists = savedDis
+    }
 
 
 update msg m =
@@ -447,13 +587,16 @@ update msg m =
                     in
                     done { m | inspection = Regulator state, viewport = Bench.camera state m.viewport, sidebar = False, exploded = False }
 
+        SelectCaliber id ->
+            done (switchCaliber id m)
+
         OpenCad ->
             case m.inspection of
                 CadView _ ->
                     done m
 
                 _ ->
-                    done { m | inspection = CadView CadInspection.initial, sidebar = False, exploded = False }
+                    done { m | inspection = CadView (CadInspection.initialFor m.caliber), sidebar = False, exploded = False }
 
         CadMsg event ->
             case m.inspection of
@@ -520,12 +663,20 @@ update msg m =
                 _ ->
                     done m
 
-        RestoreTab slug ->
-            tabs
-                |> List.filter (\( label, _, _ ) -> String.toLower label == slug)
+        RestoreRoute route ->
+            let
+                switched =
+                    if route.caliber /= "" && route.caliber /= m.caliber.id then
+                        switchCaliber route.caliber m
+
+                    else
+                        m
+            in
+            tabsFor switched.caliber
+                |> List.filter (\( label, _, _ ) -> String.toLower label == String.toLower route.tab)
                 |> List.head
-                |> Maybe.map (\( _, _, action ) -> update action m)
-                |> Maybe.withDefault (showSide True)
+                |> Maybe.map (\( _, _, action ) -> update action switched)
+                |> Maybe.withDefault (update ShowDial switched)
 
         ShowDial ->
             showSide True
@@ -539,10 +690,26 @@ update msg m =
                     m.viewport
 
                 updated =
-                    Exploded.update event v.exhibit
+                    Exploded.updateFor m.caliber event v.exhibit
 
                 camera =
                     { v | exhibit = updated }
+
+                reasmSteps =
+                    Set.toList updated.checkedSteps
+
+                disSteps =
+                    Set.toList updated.disassemblyChecked
+
+                saveReasm model =
+                    ( { model | savedChecklists = Dict.insert m.caliber.id reasmSteps model.savedChecklists }
+                    , saveChecklist { caliber = m.caliber.id, steps = reasmSteps }
+                    )
+
+                saveDis model =
+                    ( { model | savedDisassemblyChecklists = Dict.insert m.caliber.id disSteps model.savedDisassemblyChecklists }
+                    , saveDisassemblyChecklist { caliber = m.caliber.id, steps = disSteps }
+                    )
             in
             case event of
                 Exploded.Source n ->
@@ -567,31 +734,31 @@ update msg m =
                                 _ ->
                                     m.manual
                     in
-                    done { m | manual = manual, viewport = Viewport.reset True camera, sidebar = False }
+                    done { m | manual = manual, viewport = Viewport.resetFor m.caliber True camera, sidebar = False }
 
                 Exploded.SelectStep _ ->
-                    done { m | viewport = Viewport.reset True camera }
+                    done { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 Exploded.ToggleCheck _ ->
-                    ( { m | viewport = camera }, saveChecklist (Set.toList updated.checkedSteps) )
+                    saveReasm { m | viewport = camera }
 
                 Exploded.CompleteAndNext ->
-                    ( { m | viewport = Viewport.reset True camera }, saveChecklist (Set.toList updated.checkedSteps) )
+                    saveReasm { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 Exploded.ResetChecklist ->
-                    ( { m | viewport = Viewport.reset True camera }, saveChecklist [] )
+                    saveReasm { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 Exploded.SelectDisassemblyStep _ ->
-                    done { m | viewport = Viewport.reset True camera }
+                    done { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 Exploded.ToggleDisassemblyCheck _ ->
-                    ( { m | viewport = camera }, saveDisassemblyChecklist (Set.toList updated.disassemblyChecked) )
+                    saveDis { m | viewport = camera }
 
                 Exploded.CompleteDisassemblyAndNext ->
-                    ( { m | viewport = Viewport.reset True camera }, saveDisassemblyChecklist (Set.toList updated.disassemblyChecked) )
+                    saveDis { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 Exploded.ResetDisassemblyChecklist ->
-                    ( { m | viewport = Viewport.reset True camera }, saveDisassemblyChecklist [] )
+                    saveDis { m | viewport = Viewport.resetFor m.caliber True camera }
 
                 _ ->
                     done { m | viewport = camera }
@@ -602,9 +769,9 @@ update msg m =
                     m.viewport
 
                 exhibit =
-                    Exploded.update (Exploded.Choose Exploded.Stack) v.exhibit
+                    Exploded.updateFor m.caliber (Exploded.Choose Exploded.Stack) v.exhibit
             in
-            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", viewport = Viewport.reset True { v | exhibit = exhibit } }
+            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", viewport = Viewport.resetFor m.caliber True { v | exhibit = exhibit } }
 
         OpenService ->
             let
@@ -619,9 +786,9 @@ update msg m =
                         Exploded.Disassembly
 
                 exhibit =
-                    Exploded.update (Exploded.Choose targetMode) v.exhibit
+                    Exploded.updateFor m.caliber (Exploded.Choose targetMode) v.exhibit
             in
-            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", sidebar = False, viewport = Viewport.reset True { v | exhibit = exhibit } }
+            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", sidebar = False, viewport = Viewport.resetFor m.caliber True { v | exhibit = exhibit } }
 
         Camera action ->
             let
@@ -786,7 +953,7 @@ update msg m =
 
 
 others m =
-    parts m.profile |> List.map .id |> List.filter (\k -> k /= "all" && k /= m.selected)
+    m.caliber.parts |> List.map .id |> List.filter (\k -> k /= "all" && k /= m.selected)
 
 
 isolated m =
@@ -955,14 +1122,59 @@ elapsed m =
     (Dynamics.sample m.physics).release * 3600 / toFloat m.profile.rate
 
 
-masthead p =
+masthead : Caliber.Spec -> Html Msg
+masthead cal =
+    let
+        p =
+            cal.profile
+
+        optionFor c =
+            option
+                [ value c.id
+                , selected (c.id == cal.id)
+                ]
+                [ text (c.code ++ " · " ++ c.badge) ]
+
+        brandMark =
+            if cal.brand == "SEIKO" then
+                Wordmark.view
+
+            else
+                span [ class "brand-text" ] [ text cal.brand ]
+    in
     div [ class "masthead" ]
-        [ h1 [ attribute "aria-label" p.name ] [ Wordmark.view, text "6100A" ]
-        , div [ class "facts" ]
-            [ text ("Manual wind · " ++ String.fromInt p.jewels ++ " jewels")
-            , span [ class "rate" ] [ text (" · " ++ rate p) ]
-            , span [ class "hertz" ] [ text (" · " ++ String.fromFloat (toFloat p.rate / 7200) ++ " Hz") ]
+        [ h1 [ attribute "aria-label" p.name ]
+            [ brandMark
+            , select
+                [ class "caliber-picker"
+                , attribute "aria-label" "Select watch caliber"
+                , onInput SelectCaliber
+                ]
+                (List.map optionFor Caliber.all)
+            , span
+                [ classList [ ( "caliber-badge", True ), ( "quartz", cal.capabilities.isQuartz ) ] ]
+                [ text
+                    (if cal.capabilities.isQuartz then
+                        "QUARTZ"
+
+                     else if cal.capabilities.hasAutoWinding then
+                        "AUTO"
+
+                     else
+                        "MANUAL"
+                    )
+                ]
             ]
+        , div [ class "facts" ]
+            (if cal.capabilities.isQuartz then
+                [ text (Caliber.driveSummary cal ++ " · " ++ String.fromFloat p.diameter ++ " × " ++ String.fromFloat p.height ++ " mm") ]
+
+             else
+                [ text (Caliber.driveSummary cal ++ " · " ++ String.fromInt p.jewels ++ "J")
+                , span [ class "rate" ] [ text (" · " ++ rate p) ]
+                , span [ class "hertz" ] [ text (" · " ++ String.fromFloat (toFloat p.rate / 7200) ++ " Hz") ]
+                ]
+            )
         ]
 
 
@@ -1230,7 +1442,7 @@ view m =
         ]
         [ header []
             [ btn "tool menu" Sidebar "Toggle side panel" [ icon "Menu" ]
-            , masthead m.profile
+            , masthead m.caliber
             , div [ class "actions" ]
                 [ tool "Info" "Reconstruction notes & specifications" (Pdf Manual.Notes)
                 , btn "outline"
@@ -1288,7 +1500,7 @@ view m =
 
             Assembly ->
                 if m.exploded then
-                    Html.map Build (Exploded.view (elapsed m) m.viewport.crown m.viewport.exhibit)
+                    Html.map Build (Exploded.viewFor m.caliber (elapsed m) m.viewport.crown m.viewport.exhibit)
 
                 else
                     panel m
@@ -1302,7 +1514,7 @@ view m =
                     Html.map CadMsg (lazy4 CadInspection.stage (elapsed m) (m.physics.reserve / Dynamics.capacity) m.viewport.crown state)
 
                 Assembly ->
-                    Html.map Camera (Viewport.view m.profile m.physics m.selected (m.hidden ++ studyPeel m) (m.selected == "barrel" && isolated m) m.exploded m.viewport)
+                    Html.map Camera (Viewport.viewFor m.caliber m.physics m.selected (m.hidden ++ studyPeel m) (m.selected == "barrel" && isolated m) m.exploded m.viewport)
 
                 Teeth mesh ->
                     node "watch-stage" (Html.Events.on "viewport" (D.field "detail" (D.map2 (\w h -> Camera (Viewport.Resize w h)) (D.field "width" D.float) (D.field "height" D.float))) :: List.map (Html.Attributes.map Lens) (Mesh.stage m.viewport mesh)) []
@@ -1339,13 +1551,13 @@ view m =
                         "Local time"
                     )
                 ]
-            , if isBench m || isMesh m || m.exploded then
+            , if isBench m || isMesh m || m.exploded || m.caliber.capabilities.isQuartz then
                 text ""
 
               else
                 reserveButton m
             , div [ class "deck" ]
-                [ div [ class "modes" ] (List.map mode tabs)
+                [ div [ class "modes" ] (List.map mode (tabsFor m.caliber))
                 , case m.inspection of
                     CadView state ->
                         Html.map CadMsg (CadInspection.picker state)
@@ -1451,7 +1663,7 @@ subscriptions m =
 
             _ ->
                 Sub.none
-        , popTab RestoreTab
+        , popRoute RestoreRoute
         , Time.every 60000 (\_ -> Refresh)
         , Browser.Events.onVisibilityChange (\_ -> Refresh)
         , Browser.Events.onKeyDown
@@ -1470,8 +1682,9 @@ subscriptions m =
 
 type alias Flags =
     { tab : String
-    , checklist : List Int
-    , disassemblyChecklist : List Int
+    , caliber : String
+    , checklists : List ChecklistSave
+    , disassemblyChecklists : List ChecklistSave
     }
 
 
@@ -1481,21 +1694,38 @@ main =
         { init =
             \flags ->
                 let
+                    cal =
+                        Caliber.byId flags.caliber
+
+                    reasmMap =
+                        flags.checklists
+                            |> List.map (\c -> ( c.caliber, c.steps ))
+                            |> Dict.fromList
+
+                    disMap =
+                        flags.disassemblyChecklists
+                            |> List.map (\c -> ( c.caliber, c.steps ))
+                            |> Dict.fromList
+
                     base =
-                        init Profile.reference
+                        init cal
 
                     v =
                         base.viewport
 
                     exhibit =
                         v.exhibit
-                            |> Exploded.withChecklist flags.checklist
-                            |> Exploded.withDisassemblyChecklist flags.disassemblyChecklist
+                            |> Exploded.withChecklistFor cal (Dict.get cal.id reasmMap |> Maybe.withDefault [])
+                            |> Exploded.withDisassemblyChecklistFor cal (Dict.get cal.id disMap |> Maybe.withDefault [])
 
                     seeded =
-                        { base | viewport = { v | exhibit = exhibit } }
+                        { base
+                            | viewport = { v | exhibit = exhibit }
+                            , savedChecklists = reasmMap
+                            , savedDisassemblyChecklists = disMap
+                        }
                 in
-                ( update (RestoreTab flags.tab) seeded |> Tuple.first, refresh )
+                ( update (RestoreRoute { tab = flags.tab, caliber = cal.id }) seeded |> Tuple.first, refresh )
         , view = view
         , update = navigate
         , subscriptions = subscriptions

@@ -4,11 +4,15 @@ module Reassembly exposing
     , Step
     , allSteps
     , completedCount
+    , completedCountIn
     , installedBefore
+    , installedBeforeIn
     , phases
     , stepAt
+    , stepAtIn
     , stepCount
     , visibleSpots
+    , visibleSpotsIn
     )
 
 {-| Watchmaker reassembly sequence for the Seiko 6100A (Cal. 61A 21J).
@@ -344,33 +348,41 @@ stepCount =
     List.length allSteps
 
 
-stepAt : Int -> Step
-stepAt id =
-    allSteps
+stepAtIn : List Step -> Int -> Step
+stepAtIn steps id =
+    steps
         |> List.filter (\s -> s.id == id)
         |> List.head
         |> Maybe.withDefault
-            { id = 1
-            , phaseIndex = 1
-            , title = "Inspect main plate"
-            , side = DialSide
-            , activeCadSteps = [ 0 ]
-            , partCodes = "Main plate"
-            , instructions = ""
-            , spotIds = []
-            , checkpoint = NoCheckpoint
-            , verifyNote = Nothing
-            }
+            (List.head steps
+                |> Maybe.withDefault
+                    { id = 1
+                    , phaseIndex = 1
+                    , title = "Inspect main plate"
+                    , side = DialSide
+                    , activeCadSteps = [ 0 ]
+                    , partCodes = "Main plate"
+                    , instructions = ""
+                    , spotIds = []
+                    , checkpoint = NoCheckpoint
+                    , verifyNote = Nothing
+                    }
+            )
+
+
+stepAt : Int -> Step
+stepAt =
+    stepAtIn allSteps
 
 
 {-| All CAD step numbers already seated strictly before reassembly step `currentId`.
 Main plate (0) is always present as the base datum.
 -}
-installedBefore : Int -> List Int
-installedBefore currentId =
+installedBeforeIn : List Step -> Int -> List Int
+installedBeforeIn steps currentId =
     let
         prior =
-            allSteps
+            steps
                 |> List.filter (\s -> s.id < currentId)
                 |> List.concatMap .activeCadSteps
     in
@@ -381,18 +393,33 @@ installedBefore currentId =
         0 :: prior
 
 
-completedCount : Set Int -> Int
-completedCount done =
-    allSteps
+installedBefore : Int -> List Int
+installedBefore =
+    installedBeforeIn allSteps
+
+
+completedCountIn : List Step -> Set Int -> Int
+completedCountIn steps done =
+    steps
         |> List.filter (\s -> Set.member s.id done)
         |> List.length
 
 
-visibleSpots : Int -> Lubrication.Filter -> List Spot
-visibleSpots currentId filter =
+completedCount : Set Int -> Int
+completedCount =
+    completedCountIn allSteps
+
+
+visibleSpotsIn : List Spot -> List Step -> Int -> Lubrication.Filter -> List Spot
+visibleSpotsIn spotList steps currentId filter =
     let
         current =
-            stepAt currentId
+            stepAtIn steps currentId
     in
-    Lubrication.spots
+    spotList
         |> List.filter (Lubrication.matchesFilter current.spotIds filter)
+
+
+visibleSpots : Int -> Lubrication.Filter -> List Spot
+visibleSpots =
+    visibleSpotsIn Lubrication.spots allSteps

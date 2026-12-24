@@ -1,4 +1,4 @@
-module CadScene exposing (assembly, barrel, bench, escapement, layers, motion, nominal)
+module CadScene exposing (assembly, barrel, bench, escapement, layers, motion, motionFor, nominal)
 
 import Cad
 import CadDrive
@@ -143,8 +143,8 @@ escapement sample =
 -- angular travel since the CAD entry-lock position, about each CAD pivot.
 
 
-motion : Lever.Sample -> Winding.State -> Crown.State -> E.Value
-motion sample input state =
+motionFor : Bool -> Lever.Sample -> Winding.State -> Crown.State -> E.Value
+motionFor hasAuto sample input state =
     let
         train =
             Train.atRelease 21600 sample.release
@@ -161,15 +161,29 @@ motion sample input state =
         drive =
             CadDrive.crown train.elapsed state
 
+        windingMotions =
+            if hasAuto then
+                [ CadDrive.turn "oscillating-weight" (ratchet * 2.2)
+                , CadDrive.turn "transmission-wheel" (-ratchet * 0.85)
+                ]
+
+            else
+                [ CadDrive.turn "crown-wheel" crownWheel ]
+
         running =
             [ CadDrive.turn "barrel-complete" train.drum
             , CadDrive.turn "arbor" ratchet
             , CadDrive.turn "ratchet-wheel" ratchet
-            , CadDrive.turn "crown-wheel" crownWheel
             , CadDrive.turn "ratchet-screw" ratchet
             , CadDrive.turn "center-wheel" (train.center - zero.center)
             , CadDrive.turn "third-wheel" (train.third - zero.third)
             , CadDrive.turn "fourth-wheel" (train.fourth - zero.fourth)
             ]
+                ++ windingMotions
     in
     Cad.encodeDrivePose { drive | motions = leverMotions sample ++ running ++ drive.motions }
+
+
+motion : Lever.Sample -> Winding.State -> Crown.State -> E.Value
+motion =
+    motionFor False

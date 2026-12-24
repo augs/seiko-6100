@@ -1,5 +1,6 @@
 module ServiceTest exposing (suite)
 
+import Caliber
 import Catalogue
 import Disassembly
 import Expect
@@ -224,6 +225,112 @@ suite =
                     , \_ -> Expect.equal Exploded.Reassembly handedOff.mode
                     , \_ -> Expect.equal 1 handedOff.reassemblyStep
                     , \_ -> Expect.equal Disassembly.stepCount (Disassembly.completedCount handedOff.disassemblyChecked)
+                    ]
+                    ()
+        , test "Caliber registry exposes both Seiko 6100A and 6106A with unique IDs and valid lookups" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Expect.equal [ "seiko-6100a", "seiko-6106a" ] (List.map .id Caliber.all)
+                    , \_ -> Expect.equal "seiko-6106a" (Caliber.byId "6106A").id
+                    , \_ -> Expect.equal "seiko-6100a" (Caliber.byId "unknown").id
+                    , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasAutoWinding
+                    , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasDayDate
+                    , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasHacking
+                    , \_ -> Expect.equal False Caliber.seiko6100A.capabilities.hasAutoWinding
+                    ]
+                    ()
+        , test "every registered caliber has 100% part coverage in disassembly & reassembly and valid oil spot references" <|
+            \_ ->
+                let
+                    checkCaliber spec =
+                        let
+                            expected =
+                                Set.fromList (0 :: Caliber.catalogueNumbers spec)
+
+                            disAssigned =
+                                spec.disassemblySteps |> List.concatMap .activeCadSteps |> Set.fromList
+
+                            reasmAssigned =
+                                spec.reassemblySteps |> List.concatMap .activeCadSteps |> Set.fromList
+
+                            missingSpots =
+                                spec.reassemblySteps
+                                    |> List.concatMap .spotIds
+                                    |> List.filter (\id -> Lubrication.byIdIn spec.lubricationPoints id == Nothing)
+
+                            disIds =
+                                List.map .id spec.disassemblySteps
+
+                            reasmIds =
+                                List.map .id spec.reassemblySteps
+                        in
+                        Expect.all
+                            [ \_ -> Expect.equal (List.range 1 (List.length spec.disassemblySteps)) disIds
+                            , \_ -> Expect.equal (List.range 1 (List.length spec.reassemblySteps)) reasmIds
+                            , \_ -> Expect.equal expected disAssigned
+                            , \_ -> Expect.equal expected reasmAssigned
+                            , \_ -> Expect.equal [] missingSpots
+                            ]
+                            ()
+                in
+                Expect.all (List.map (\c -> \_ -> checkCaliber c) Caliber.all) ()
+        , test "Seiko 6106A specifies Moebius 8217 slipping-bridle grease, Magic Lever oiling, and lets down mainspring before pallet removal" <|
+            \_ ->
+                let
+                    spec =
+                        Caliber.seiko6106A
+
+                    stepOf cadStep =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> List.member cadStep s.activeCadSteps)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    letDownId =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> s.action == Disassembly.LetDownSpring)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    hasBraking =
+                        List.any (\sp -> sp.oil == Braking8217) spec.lubricationPoints
+
+                    hasMagicLeverOil =
+                        Lubrication.byIdIn spec.lubricationPoints "magic-lever-eccentric" /= Nothing
+                in
+                Expect.all
+                    [ \_ -> Expect.equal True hasBraking
+                    , \_ -> Expect.equal True hasMagicLeverOil
+                    , \_ -> Expect.equal True (letDownId < stepOf 34)
+                    , \_ -> Expect.equal True (stepOf 26 < stepOf 27)
+                    , \_ -> Expect.equal True (stepOf 27 < stepOf 40)
+                    , \_ -> Expect.equal True (stepOf 5 < stepOf 8)
+                    ]
+                    ()
+        , test "Exploded multi-caliber checklist handoff works for Seiko 6106A" <|
+            \_ ->
+                let
+                    spec =
+                        Caliber.seiko6106A
+
+                    totalDis =
+                        List.length spec.disassemblySteps
+
+                    atEnd =
+                        Exploded.initial
+                            |> Exploded.withDisassemblyChecklistFor spec (List.range 1 (totalDis - 1))
+                            |> Exploded.updateFor spec (Exploded.Choose Exploded.Disassembly)
+
+                    handedOff =
+                        Exploded.updateFor spec Exploded.CompleteDisassemblyAndNext atEnd
+                in
+                Expect.all
+                    [ \_ -> Expect.equal totalDis atEnd.disassemblyStep
+                    , \_ -> Expect.equal Exploded.Reassembly handedOff.mode
+                    , \_ -> Expect.equal 1 handedOff.reassemblyStep
+                    , \_ -> Expect.equal totalDis (Disassembly.completedCountIn spec.disassemblySteps handedOff.disassemblyChecked)
                     ]
                     ()
         ]

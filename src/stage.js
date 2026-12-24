@@ -108,6 +108,10 @@ export class Stage extends HTMLElement {
     this.dispatchEvent(new CustomEvent(name, { detail }));
   }
   set world(world) {
+    if (world.worldKey && world.worldKey === this.worldKey && this.request) {
+      return;
+    }
+    this.worldKey = world.worldKey || null;
     this.request = world;
     this.error?.remove();
     this.dispose();
@@ -119,17 +123,21 @@ export class Stage extends HTMLElement {
       this.buildWorld(world);
       return;
     }
-    loadNominal(world.cad)
+    loadNominal(world.cad, world.bundle || "./cad-nominal")
       .then((bundle) => {
         if (this.request !== world) return;
         this.cad = new CadMeshes(world, bundle, this.named);
         this.buildWorld(world);
         if (this.cad.pieces.size)
           throw new Error("CAD members left out of this view");
-        this.screwAxes = world.cad.parts
-          .find((p) => p.id === "pallet-screws")
-          .datums.filter((d) => d.kind === "axis")
-          .map((d) => d.origin);
+        const palletScrews = world.cad.parts.find(
+          (p) => p.id === "pallet-screws",
+        );
+        this.screwAxes = palletScrews
+          ? palletScrews.datums
+              .filter((d) => d.kind === "axis")
+              .map((d) => d.origin)
+          : [];
         this.screws = this.cad.entries
           .filter((e) => e.id === "pallet-screws")
           .map((e) => e.mesh);

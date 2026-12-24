@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { deflateSync } from "node:zlib";
 import initOC from "replicad-opencascadejs";
 import {
@@ -173,12 +173,10 @@ function writePreview(source, meshes) {
   return base + ".json";
 }
 
-async function main() {
-  const assembly = await loadElmExport("CadExport");
-  const target = resolve(root, "public/cad-nominal");
-  const generator = sha256(sources(bundleModules));
-  const check = process.argv.includes("--check");
-  if (check || process.argv.includes("--ensure")) {
+async function bakeOne(entry, { generator, check, ensure, previewOnly, memo }) {
+  const { id, target: relTarget, assembly } = entry;
+  const target = resolve(root, relTarget);
+  if (check || ensure) {
     try {
       const meta = JSON.parse(readFileSync(target + ".json", "utf8"));
       if (meta.generator !== generator)
@@ -187,17 +185,16 @@ async function main() {
         await readBundle(meta, readFileSync(target + ".bin")),
         assembly,
       );
-      console.log("Verified CAD bundle matches Elm and Open CASCADE inputs.");
+      console.log(
+        `[${id}] Verified CAD bundle matches Elm and Open CASCADE inputs.`,
+      );
       return;
     } catch (e) {
-      if (check) throw new Error(`${e.message}. Run npm run bake:cad.`);
-      console.log(`Rebuilding CAD: ${e.message}`);
+      if (check) throw new Error(`[${id}] ${e.message}. Run npm run bake:cad.`);
+      console.log(`[${id}] Rebuilding CAD: ${e.message}`);
     }
   }
-  const previewOnly = process.argv.includes("--preview");
-  const memo = openMemo(sha256(sources(geometryModules)).slice(0, 24));
   const source = await assemblyDigest(assembly);
-  // Any rebuilt part invalidates its fits and sweeps, so share that work out.
   const stale = assembly.parts.filter((p) => !memo.parts.has(partKey(memo, p)));
   const pool = stale.length ? bakePool(assembly, memo, previewOnly) : null;
   let result;
@@ -208,41 +205,42 @@ async function main() {
       runDynamic: !previewOnly,
       previewOnly,
       memo,
-      // The viewer can load the new solids while the checks run.
       onBuilt: (meshes) =>
         console.log(
-          "Development preview written:",
+          `[${id}] Development preview written:`,
           writePreview(source, meshes),
         ),
       progress: process.env.CAD_TRACE
-        ? (line) => console.log(Math.round(performance.now() / 1000), line)
+        ? (line) => console.log(Math.round(performance.now() / 1000), id, line)
         : undefined,
     });
   } finally {
     await pool?.close();
-    console.log("CAD cache:", memo.save());
   }
   const { report, meshes, interferenceMeshes } = result;
 
   if (!previewOnly && !report.levels.every((l) => l.status === "pass")) {
-    for (const check of [
+    for (const checkItem of [
       ...report.levels,
       ...report.pairs,
       ...report.poses,
       ...report.stack,
     ])
-      if (check.status !== "pass")
+      if (checkItem.status !== "pass")
         console.error(
-          check.id ?? check.name ?? check.partA,
-          check.partB ?? "",
-          check.note ?? check.detail ?? "",
+          `[${id}]`,
+          checkItem.id ?? checkItem.name ?? checkItem.partA,
+          checkItem.partB ?? "",
+          checkItem.note ?? checkItem.detail ?? "",
         );
-    console.error("Refusing to bake failing CAD verification!");
+    console.error(`[${id}] Refusing to bake failing CAD verification!`);
     process.exit(1);
   }
 
   if (previewOnly) {
-    console.log("Development preview only; fit and motion checks pending.");
+    console.log(
+      `[${id}] Development preview only; fit and motion checks pending.`,
+    );
     return;
   }
 
@@ -252,11 +250,35 @@ async function main() {
     interferenceMeshes,
   );
   await validateBundle(await readBundle(bundle.meta, bundle.bin), assembly);
-  mkdirSync(resolve(root, "public"), { recursive: true });
+  mkdirSync(dirname(target), { recursive: true });
   const bytes = writeBundle(target, bundle);
   console.log(
-    `Baked instant Open CASCADE CAD bundle: public/cad-nominal.{json,bin} (${(bytes / 1024 / 1024).toFixed(2)} MB · ${report.parts.length} parts · ${report.elapsedMs} ms verified)`,
+    `[${id}] Baked Open CASCADE CAD bundle: ${relTarget}.{json,bin} (${(bytes / 1024 / 1024).toFixed(2)} MB · ${report.parts.length} parts · ${report.elapsedMs} ms verified)`,
   );
+}
+
+async function main() {
+  const calibers = await loadElmExport("CaliberExport");
+  const filterArg = process.argv.find((a) => a.startsWith("--caliber="));
+  const selectedId = filterArg ? filterArg.split("=")[1] : null;
+  const targets = selectedId
+    ? calibers.filter((c) => c.id === selectedId)
+    : calibers;
+  if (!targets.length) {
+    throw new Error(`Unknown caliber: ${selectedId}`);
+  }
+  const generator = sha256(sources(bundleModules));
+  const check = process.argv.includes("--check");
+  const ensure = process.argv.includes("--ensure");
+  const previewOnly = process.argv.includes("--preview");
+  const memo = openMemo(sha256(sources(geometryModules)).slice(0, 24));
+  try {
+    for (const entry of targets) {
+      await bakeOne(entry, { generator, check, ensure, previewOnly, memo });
+    }
+  } finally {
+    if (!check) console.log("CAD cache:", memo.save());
+  }
 }
 
 main().catch((err) => {

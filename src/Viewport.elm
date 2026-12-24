@@ -1,6 +1,7 @@
-module Viewport exposing (Msg(..), State, XY, advance, animated, initial, render, reset, side, update, view, world)
+module Viewport exposing (Msg(..), State, XY, advance, animated, initial, render, reset, resetFor, side, update, view, viewFor, world, worldFor)
 
 import CadScene
+import Caliber
 import Crown
 import Dict exposing (Dict)
 import Dynamics
@@ -79,13 +80,20 @@ type Msg
     | Light Float Float
 
 
-world : E.Value
-world =
+worldFor : Caliber.Spec -> E.Value
+worldFor spec =
     E.object
-        [ ( "cad", CadScene.assembly )
-        , ( "layers", Movement.scene )
+        [ ( "worldKey", E.string (spec.id ++ ":full") )
+        , ( "bundle", E.string spec.bundleBase )
+        , ( "cad", spec.cadAssemblyJson )
+        , ( "layers", Movement.sceneFor spec )
         , ( "programs", Shaders.programs )
         ]
+
+
+world : E.Value
+world =
+    worldFor Caliber.default
 
 
 initial : State
@@ -133,14 +141,15 @@ side dial v =
         }
 
 
-reset exploded v =
+resetFor : Caliber.Spec -> Bool -> State -> State
+resetFor spec exploded v =
     { v
         | aim =
             Just
                 (if exploded then
                     let
                         ( x, y, _ ) =
-                            Exploded.orientationFor v.exhibit
+                            Exploded.orientationForSpec spec v.exhibit
                     in
                     XY x y
 
@@ -150,6 +159,11 @@ reset exploded v =
         , zoom = 1
         , pan = XY 0 0
     }
+
+
+reset : Bool -> State -> State
+reset =
+    resetFor Caliber.default
 
 
 target exploded v =
@@ -500,12 +514,20 @@ contactDecoder id x y =
     D.map2 Contact (D.field id D.int) (D.map2 XY (D.field x D.float) (D.field y D.float))
 
 
-cadBarrelWorld =
-    E.object [ ( "cad", CadScene.assembly ), ( "barrelOnly", E.bool True ), ( "layers", CadScene.barrel ), ( "programs", Shaders.programs ) ]
+cadBarrelWorldFor : Caliber.Spec -> E.Value
+cadBarrelWorldFor spec =
+    E.object
+        [ ( "worldKey", E.string (spec.id ++ ":barrel") )
+        , ( "bundle", E.string spec.bundleBase )
+        , ( "cad", spec.cadAssemblyJson )
+        , ( "barrelOnly", E.bool True )
+        , ( "layers", CadScene.barrel )
+        , ( "programs", Shaders.programs )
+        ]
 
 
-view : Profile -> Dynamics.State -> String -> List String -> Bool -> Bool -> State -> Html Msg
-view p physics selected hidden cutaway exploded v =
+viewFor : Caliber.Spec -> Dynamics.State -> String -> List String -> Bool -> Bool -> State -> Html Msg
+viewFor spec physics selected hidden cutaway exploded v =
     let
         bare =
             selected == "stem" && v.crown.cover == Crown.Bare
@@ -529,12 +551,12 @@ view p physics selected hidden cutaway exploded v =
                     crown =
                         v.crown
                 in
-                E.object (( "pose", Movement.pose p physics v.winding { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frame v v.exhibit)
+                E.object (( "pose", Movement.poseFor spec physics v.winding { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frameFor spec v v.exhibit)
 
             else
                 E.object
                     [ ( "pose"
-                      , Movement.pose p
+                      , Movement.poseFor spec
                             physics
                             v.winding
                             (if List.member selected [ "all", "pointers", "dial", "stem" ] then
@@ -578,12 +600,21 @@ view p physics selected hidden cutaway exploded v =
             Exploded.shockScene
 
          else if cutaway then
-            cadBarrelWorld
+            cadBarrelWorldFor spec
 
          else
-            world
+            worldFor spec
         )
         frame
+
+
+view : Profile -> Dynamics.State -> String -> List String -> Bool -> Bool -> State -> Html Msg
+view p physics selected hidden cutaway exploded v =
+    let
+        base =
+            Caliber.default
+    in
+    viewFor { base | profile = p } physics selected hidden cutaway exploded v
 
 
 render scene frame =

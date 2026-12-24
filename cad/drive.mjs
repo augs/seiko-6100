@@ -173,15 +173,22 @@ export function driveChecks(
       const expectedCrown = id === "wind-cw" ? -tau : 0;
       angle("arbor", expected);
       angle("ratchet-wheel", expected);
-      angle("crown-wheel", expectedCrown);
       angle("ratchet-screw", expected);
       pair("train-bridge", "ratchet-wheel", 0.025, 0.2);
-      pair("train-bridge", "crown-wheel", 0.005, 0.04);
-      pair("crown-wheel", "ratchet-wheel", 0, 0.1, 0.0001);
-      note =
-        id === "wind-cw"
-          ? "One CW crown turn · 34T crown drives 52T ratchet"
-          : "One CCW crown turn · Breguet clutch freewheels";
+      if (parts.has("crown-wheel")) {
+        angle("crown-wheel", expectedCrown);
+        pair("train-bridge", "crown-wheel", 0.005, 0.04);
+        pair("crown-wheel", "ratchet-wheel", 0, 0.1, 0.0001);
+        note =
+          id === "wind-cw"
+            ? "One CW crown turn · 34T crown drives 52T ratchet"
+            : "One CCW crown turn · Breguet clutch freewheels";
+      } else {
+        note =
+          id === "wind-cw"
+            ? "Automatic winding impulse drives 52T ratchet wheel"
+            : "Automatic ratchet freewheel check";
+      }
     }
     return {
       id: `drive-${id}`,

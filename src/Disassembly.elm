@@ -6,17 +6,22 @@ module Disassembly exposing
     , Step
     , allSteps
     , completedCount
+    , completedCountIn
     , encodeBeacon
     , phases
     , remainingAfter
+    , remainingAfterIn
     , riskColorHex
     , riskColorInt
     , riskLabel
     , stepAt
+    , stepAtIn
     , stepCount
     )
 
-{-| Watchmaker disassembly sequence for the Seiko 6100A (Cal. 61A 21J).
+{-| Watchmaker disassembly sequence for the Seiko 6100A (Cal. 61A 21J),
+plus reusable disassembly types and query helpers shared across mechanical
+and quartz calibers.
 
 Follows the official Seiko Cal. 61xx factory teardown order adapted for the
 manual-wind, time-only 6100A, including mandatory mainspring let-down before
@@ -43,6 +48,7 @@ type Risk
     | TensionHazard
     | DelicatePart
     | CleaningNote
+    | EsdHazard
 
 
 type Action
@@ -98,6 +104,9 @@ riskLabel risk =
         CleaningNote ->
             "CLEANING"
 
+        EsdHazard ->
+            "ESD / COIL"
+
 
 riskColorHex : Risk -> String
 riskColorHex risk =
@@ -113,6 +122,9 @@ riskColorHex risk =
 
         CleaningNote ->
             "#38bdf8"
+
+        EsdHazard ->
+            "#14b8a6"
 
 
 riskColorInt : Risk -> Int
@@ -130,6 +142,9 @@ riskColorInt risk =
         CleaningNote ->
             0x0038BDF8
 
+        EsdHazard ->
+            0x0014B8A6
+
 
 encodeBeacon : Beacon -> E.Value
 encodeBeacon b =
@@ -140,7 +155,7 @@ encodeBeacon b =
         , ( "z", E.float b.position.z )
         , ( "step", E.string (String.fromInt b.cadStep) )
         , ( "color", E.int (riskColorInt b.risk) )
-        , ( "dry", E.bool (b.risk == TensionHazard || b.risk == SpringLaunch) )
+        , ( "dry", E.bool (b.risk == TensionHazard || b.risk == SpringLaunch || b.risk == EsdHazard) )
         , ( "dir"
           , E.float
                 (case b.side of
@@ -443,33 +458,41 @@ stepCount =
     List.length allSteps
 
 
-stepAt : Int -> Step
-stepAt id =
-    allSteps
+stepAtIn : List Step -> Int -> Step
+stepAtIn steps id =
+    steps
         |> List.filter (\s -> s.id == id)
         |> List.head
         |> Maybe.withDefault
-            { id = 1
-            , phaseIndex = 1
-            , title = "Lift hands"
-            , side = DialSide
-            , activeCadSteps = [ 1 ]
-            , partCodes = "Hands"
-            , instructions = ""
-            , cautionNote = Nothing
-            , beacons = []
-            , action = NoAction
-            }
+            (List.head steps
+                |> Maybe.withDefault
+                    { id = 1
+                    , phaseIndex = 1
+                    , title = "Lift hands"
+                    , side = DialSide
+                    , activeCadSteps = [ 1 ]
+                    , partCodes = "Hands"
+                    , instructions = ""
+                    , cautionNote = Nothing
+                    , beacons = []
+                    , action = NoAction
+                    }
+            )
+
+
+stepAt : Int -> Step
+stepAt =
+    stepAtIn allSteps
 
 
 {-| All CAD step numbers still seated in the movement strictly AFTER disassembly
 step `currentId` (i.e. not yet removed). Main plate (0) remains present throughout.
 -}
-remainingAfter : Int -> List Int
-remainingAfter currentId =
+remainingAfterIn : List Step -> Int -> List Int
+remainingAfterIn steps currentId =
     let
         remaining =
-            allSteps
+            steps
                 |> List.filter (\s -> s.id > currentId)
                 |> List.concatMap .activeCadSteps
     in
@@ -480,8 +503,18 @@ remainingAfter currentId =
         0 :: remaining
 
 
-completedCount : Set Int -> Int
-completedCount done =
-    allSteps
+remainingAfter : Int -> List Int
+remainingAfter =
+    remainingAfterIn allSteps
+
+
+completedCountIn : List Step -> Set Int -> Int
+completedCountIn steps done =
+    steps
         |> List.filter (\s -> Set.member s.id done)
         |> List.length
+
+
+completedCount : Set Int -> Int
+completedCount =
+    completedCountIn allSteps

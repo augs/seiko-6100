@@ -114,8 +114,13 @@ import { PdfPage } from "./pdf";
 import { CadStage } from "./cad-stage";
 customElements.define("pdf-page", PdfPage);
 customElements.define("cad-stage", CadStage);
-const CHECKLIST_KEY = "seiko-6100-reassembly-checklist";
-const DISASSEMBLY_KEY = "seiko-6100-disassembly-checklist";
+const LEGACY_CHECKLIST_KEY = "seiko-6100-reassembly-checklist";
+const LEGACY_DISASSEMBLY_KEY = "seiko-6100-disassembly-checklist";
+const CALIBER_IDS = ["seiko-6100a", "seiko-6106a"];
+
+function checklistKey(caliber, kind) {
+  return `caliber-studio:${caliber}:${kind}`;
+}
 function loadList(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -126,6 +131,11 @@ function loadList(key) {
   } catch {
     return [];
   }
+}
+function loadCaliberList(caliber, kind, legacyKey) {
+  const modern = loadList(checklistKey(caliber, kind));
+  if (modern.length > 0 || !legacyKey) return modern;
+  return loadList(legacyKey);
 }
 function saveList(key, items) {
   try {
@@ -138,26 +148,56 @@ Promise.allSettled([
   document.fonts.load('500 87px "Jost Variable"'),
   document.fonts.load('640 92px "Noto Sans Display Variable"'),
 ]).then(() => {
-  const currentTab = () =>
-    new URL(location.href).searchParams.get("tab") ?? "dial";
+  const currentRoute = () => {
+    const params = new URL(location.href).searchParams;
+    return {
+      tab: params.get("tab") ?? "dial",
+      caliber: params.get("caliber") ?? "seiko-6100a",
+    };
+  };
+  const checklists = CALIBER_IDS.map((caliber) => ({
+    caliber,
+    steps: loadCaliberList(
+      caliber,
+      "reassembly",
+      caliber === "seiko-6100a" ? LEGACY_CHECKLIST_KEY : null,
+    ),
+  }));
+  const disassemblyChecklists = CALIBER_IDS.map((caliber) => ({
+    caliber,
+    steps: loadCaliberList(
+      caliber,
+      "disassembly",
+      caliber === "seiko-6100a" ? LEGACY_DISASSEMBLY_KEY : null,
+    ),
+  }));
+  const route = currentRoute();
   const app = window.Elm.Main.init({
     node: document.querySelector("#app"),
     flags: {
-      tab: currentTab(),
-      checklist: loadList(CHECKLIST_KEY),
-      disassemblyChecklist: loadList(DISASSEMBLY_KEY),
+      tab: route.tab,
+      caliber: route.caliber,
+      checklists,
+      disassemblyChecklists,
     },
   });
-  app.ports.pushTab.subscribe((tab) => {
+  app.ports.pushRoute.subscribe(({ tab, caliber }) => {
     const url = new URL(location.href);
     url.searchParams.set("tab", tab);
+    if (caliber && caliber !== "seiko-6100a") {
+      url.searchParams.set("caliber", caliber);
+    } else {
+      url.searchParams.delete("caliber");
+    }
     history.pushState(null, "", url);
   });
-  app.ports.saveChecklist.subscribe((items) => saveList(CHECKLIST_KEY, items));
-  app.ports.saveDisassemblyChecklist.subscribe((items) =>
-    saveList(DISASSEMBLY_KEY, items),
+  app.ports.saveChecklist.subscribe(({ caliber, steps }) =>
+    saveList(checklistKey(caliber, "reassembly"), steps),
+  );
+  app.ports.saveDisassemblyChecklist.subscribe(({ caliber, steps }) =>
+    saveList(checklistKey(caliber, "disassembly"), steps),
   );
   window.addEventListener("popstate", () =>
-    app.ports.popTab.send(currentTab()),
+    app.ports.popRoute.send(currentRoute()),
   );
 });

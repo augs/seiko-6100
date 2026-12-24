@@ -1,14 +1,15 @@
 import { assemblyDigest, readBundle, validateBundle } from "../cad/bundle.mjs";
 
 import { loadStamps } from "./marks.js";
-let loaded;
+
+const cache = new Map();
 let arrive;
 export const arrived = new Promise((resolve) => (arrive = resolve));
 
-async function fetchBundle(base, cache) {
+async function fetchBundle(base, cacheMode) {
   const [meta, data] = await Promise.all(
     [".json", ".bin"].map(async (suffix) => {
-      const response = await fetch(base + suffix, { cache });
+      const response = await fetch(base + suffix, { cache: cacheMode });
       if (!response.ok) throw new Error(`CAD bundle HTTP ${response.status}`);
       return suffix === ".json"
         ? response.json()
@@ -18,19 +19,16 @@ async function fetchBundle(base, cache) {
   return readBundle(meta, data);
 }
 
-// Both custom elements consume this exact bundle. Never substitute the
-// illustrative geometry if an Elm build and the mesh asset disagree.
-// Every view passes the same Elm constant, so identity decides reuse.
-export function loadNominal(assembly) {
-  if (loaded?.assembly !== assembly) {
+// Both custom elements consume the active caliber's baked Open CASCADE bundle.
+// Cached per bundleBase so switching between calibers is instant on revisit.
+export function loadNominal(assembly, base = "./cad-nominal") {
+  const entry = cache.get(base);
+  if (!entry || entry.assemblyName !== assembly?.name) {
     const promise = (async () => {
-      // The build checked this bundle against the Elm geometry. Browsers
-      // only need the digest to find a development preview, and Safari's
-      // maths library would compute a different one from the same code.
       const source = import.meta.env.DEV
         ? await assemblyDigest(assembly)
         : null;
-      let bundle = await fetchBundle("./cad-nominal", "no-cache");
+      let bundle = await fetchBundle(base, "no-cache");
       if (import.meta.env.DEV && source !== bundle.source) {
         bundle = await fetchBundle(
           `/elm-stuff/cad-progress-${source}`,
@@ -58,10 +56,10 @@ export function loadNominal(assembly) {
         ]);
       return bundle;
     })();
-    loaded = { assembly, promise };
+    cache.set(base, { assemblyName: assembly?.name, promise });
     promise.then(arrive, () => {
-      if (loaded?.promise === promise) loaded = undefined;
+      if (cache.get(base)?.promise === promise) cache.delete(base);
     });
   }
-  return loaded.promise;
+  return cache.get(base).promise;
 }

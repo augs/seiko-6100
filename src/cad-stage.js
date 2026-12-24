@@ -107,6 +107,7 @@ const EXPLODE_Z = {
   "driver-screw": -5.3,
   "day-jumper": -10.4,
   "date-dial-guard": -9.0,
+  "date-dial-guard-6106": -9.0,
   "guard-screws": -9.8,
   "date-dial": -7.6,
   "date-jumper": -6.6,
@@ -149,6 +150,13 @@ const EXPLODE_Z = {
   "balance-cock": 10.8,
   "balance-screw": 12.2,
   "stud-screw": 12.2,
+  "minute-wheel-bridge": -2.8,
+  "date-corrector": -5.4,
+  "second-setting-lever": 4.2,
+  "transmission-wheel": 11.4,
+  "pawl-lever": 11.8,
+  "auto-holder": 12.8,
+  "auto-framework": 14.0,
   "first-reduction": 10.6,
   "magic-lever": 11.8,
   "second-reduction": 12.6,
@@ -276,7 +284,11 @@ export class CadStage extends HTMLElement {
     this.addEventListener("contextmenu", this.onContext);
 
     if (this.pendingAssembly) {
-      this.runVerify(this.pendingAssembly.key, this.pendingAssembly.payload);
+      this.runVerify(
+        this.pendingAssembly.key,
+        this.pendingAssembly.payload,
+        this.pendingAssembly.bundle,
+      );
       this.pendingAssembly = null;
     }
     this.updateCamera();
@@ -304,24 +316,30 @@ export class CadStage extends HTMLElement {
 
   set assembly(value) {
     if (!value) return;
-    const key = value.key || JSON.stringify(value.payload);
+    const bundle = value.bundle || "./cad-nominal";
+    const key = (value.key || JSON.stringify(value.payload)) + "|" + bundle;
     if (key === this.lastAssemblyKey) return;
     this.lastAssemblyKey = key;
     this.currentPayload = value.payload;
     this.returns = returnRig(value.payload.parts);
-    this.cycle = ratchetCycle(
-      value.payload.parts.find((p) => p.id === "click-assembly"),
-      value.payload.parts.find((p) => p.id === "ratchet-wheel"),
+    const clickPart = value.payload.parts.find(
+      (p) => p.id === "click-assembly",
     );
-    if (this.worker) this.runVerify(key, value.payload);
-    else this.pendingAssembly = { key, payload: value.payload };
+    const ratchetPart = value.payload.parts.find(
+      (p) => p.id === "ratchet-wheel",
+    );
+    this.cycle =
+      clickPart && ratchetPart ? ratchetCycle(clickPart, ratchetPart) : null;
+    if (this.worker) this.runVerify(value.key, value.payload, bundle);
+    else
+      this.pendingAssembly = { key: value.key, payload: value.payload, bundle };
   }
 
-  async runVerify(key, payload) {
+  async runVerify(key, payload, bundle = "./cad-nominal") {
     const id = ++this.jobId;
     if (key === nominalKey) {
       try {
-        const baked = await loadNominal(payload);
+        const baked = await loadNominal(payload, bundle);
         if (id !== this.jobId) return;
         this.rebuildMeshes(baked.meshes, []);
         this.dispatchEvent(

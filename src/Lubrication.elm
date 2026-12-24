@@ -6,18 +6,22 @@ module Lubrication exposing
     , Spot
     , allOils
     , byId
+    , byIdIn
     , colorHex
     , colorInt
     , encodeBeacon
     , filterLabel
     , matchesFilter
     , moebiusName
+    , oilsIn
     , seikoName
     , shortLabel
     , spots
     )
 
-{-| Official Seiko 6100A (Cal. 61A 21J) lubrication specification and dry-zone map.
+{-| Official Seiko 6100A (Cal. 61A 21J) lubrication specification and dry-zone map,
+plus reusable lubrication types and helpers shared across all calibers (mechanical
+and quartz).
 
 Derived from the Seiko Cal. 61xx factory technical guide (adapted for the
 manual-wind time-only 6100A with Diashock and four Diafix cap-jewel settings)
@@ -36,6 +40,7 @@ type Oil
     | MediumHP1300
     | Escapement9415
     | Grease9504
+    | Braking8217
     | Dry
 
 
@@ -68,7 +73,12 @@ type alias Spot =
 
 allOils : List Oil
 allOils =
-    [ Light9010, MediumHP1300, Escapement9415, Grease9504, Dry ]
+    [ Light9010, MediumHP1300, Escapement9415, Grease9504, Braking8217, Dry ]
+
+
+oilsIn : List Spot -> List Oil
+oilsIn list =
+    List.filter (\oil -> List.any (\s -> s.oil == oil) list) allOils
 
 
 shortLabel : Oil -> String
@@ -85,6 +95,9 @@ shortLabel oil =
 
         Grease9504 ->
             "9504"
+
+        Braking8217 ->
+            "8217"
 
         Dry ->
             "DRY"
@@ -105,6 +118,9 @@ moebiusName oil =
         Grease9504 ->
             "Moebius 9504 (or 8200)"
 
+        Braking8217 ->
+            "Moebius 8217 (Braking Grease)"
+
         Dry ->
             "Do Not Oil (Keep Dry)"
 
@@ -123,6 +139,9 @@ seikoName oil =
 
         Grease9504 ->
             "Moebius Grease Remontoires / S-6"
+
+        Braking8217 ->
+            "Kluber P125 / Barrel Wall Braking Grease"
 
         Dry ->
             "Dry assembly"
@@ -143,6 +162,9 @@ colorHex oil =
         Grease9504 ->
             "#60a5fa"
 
+        Braking8217 ->
+            "#84cc16"
+
         Dry ->
             "#ef4444"
 
@@ -161,6 +183,9 @@ colorInt oil =
 
         Grease9504 ->
             0x0060A5FA
+
+        Braking8217 ->
+            0x0084CC16
 
         Dry ->
             0x00EF4444
@@ -467,8 +492,13 @@ spots =
     ]
 
 
-byId : String -> Maybe Spot
-byId target =
-    spots
+byIdIn : List Spot -> String -> Maybe Spot
+byIdIn list target =
+    list
         |> List.filter (\s -> s.id == target)
         |> List.head
+
+
+byId : String -> Maybe Spot
+byId =
+    byIdIn spots

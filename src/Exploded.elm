@@ -1,5 +1,31 @@
-module Exploded exposing (Mode(..), Msg(..), State, controls, frame, initial, layout, orientation, orientationFor, parts, shockScene, special, update, view, withChecklist, withDisassemblyChecklist)
+module Exploded exposing
+    ( Mode(..)
+    , Msg(..)
+    , State
+    , controls
+    , frame
+    , frameFor
+    , initial
+    , layout
+    , layoutFor
+    , orientation
+    , orientationFor
+    , orientationForSpec
+    , parts
+    , partsFor
+    , shockScene
+    , special
+    , update
+    , updateFor
+    , view
+    , viewFor
+    , withChecklist
+    , withChecklistFor
+    , withDisassemblyChecklist
+    , withDisassemblyChecklistFor
+    )
 
+import Caliber
 import Catalogue
 import Crown
 import Dict
@@ -66,44 +92,67 @@ initial =
     State Stack 0.88 False False 1 Set.empty 1 Set.empty StepOnly
 
 
-withChecklist : List Int -> State -> State
-withChecklist items s =
+withChecklistFor : Caliber.Spec -> List Int -> State -> State
+withChecklistFor spec items s =
     let
+        total =
+            max 1 (List.length spec.reassemblySteps)
+
         valid =
             items
-                |> List.filter (\n -> n >= 1 && n <= Reassembly.stepCount)
+                |> List.filter (\n -> n >= 1 && n <= total)
                 |> Set.fromList
 
         firstUnchecked =
-            Reassembly.allSteps
+            spec.reassemblySteps
                 |> List.filter (\step -> not (Set.member step.id valid))
                 |> List.head
                 |> Maybe.map .id
-                |> Maybe.withDefault Reassembly.stepCount
+                |> Maybe.withDefault total
     in
     { s | checkedSteps = valid, reassemblyStep = firstUnchecked }
 
 
-withDisassemblyChecklist : List Int -> State -> State
-withDisassemblyChecklist items s =
+withChecklist : List Int -> State -> State
+withChecklist =
+    withChecklistFor Caliber.default
+
+
+withDisassemblyChecklistFor : Caliber.Spec -> List Int -> State -> State
+withDisassemblyChecklistFor spec items s =
     let
+        total =
+            max 1 (List.length spec.disassemblySteps)
+
         valid =
             items
-                |> List.filter (\n -> n >= 1 && n <= Disassembly.stepCount)
+                |> List.filter (\n -> n >= 1 && n <= total)
                 |> Set.fromList
 
         firstUnchecked =
-            Disassembly.allSteps
+            spec.disassemblySteps
                 |> List.filter (\step -> not (Set.member step.id valid))
                 |> List.head
                 |> Maybe.map .id
-                |> Maybe.withDefault Disassembly.stepCount
+                |> Maybe.withDefault total
     in
     { s | disassemblyChecked = valid, disassemblyStep = firstUnchecked }
 
 
-update : Msg -> State -> State
-update event s =
+withDisassemblyChecklist : List Int -> State -> State
+withDisassemblyChecklist =
+    withDisassemblyChecklistFor Caliber.default
+
+
+updateFor : Caliber.Spec -> Msg -> State -> State
+updateFor spec event s =
+    let
+        reasmTotal =
+            max 1 (List.length spec.reassemblySteps)
+
+        disTotal =
+            max 1 (List.length spec.disassemblySteps)
+    in
     case event of
         Choose m ->
             { s
@@ -150,7 +199,7 @@ update event s =
         SelectStep n ->
             { s
                 | mode = Reassembly
-                , reassemblyStep = clamp 1 Reassembly.stepCount n
+                , reassemblyStep = clamp 1 reasmTotal n
                 , amount = 0.35
                 , diagram = False
             }
@@ -172,7 +221,7 @@ update event s =
                     Set.insert s.reassemblyStep s.checkedSteps
 
                 nextStep =
-                    min Reassembly.stepCount (s.reassemblyStep + 1)
+                    min reasmTotal (s.reassemblyStep + 1)
             in
             { s
                 | mode = Reassembly
@@ -194,7 +243,7 @@ update event s =
         SelectDisassemblyStep n ->
             { s
                 | mode = Disassembly
-                , disassemblyStep = clamp 1 Disassembly.stepCount n
+                , disassemblyStep = clamp 1 disTotal n
                 , amount = 0.45
                 , diagram = False
             }
@@ -215,7 +264,7 @@ update event s =
                 nextChecked =
                     Set.insert s.disassemblyStep s.disassemblyChecked
             in
-            if s.disassemblyStep >= Disassembly.stepCount then
+            if s.disassemblyStep >= disTotal then
                 { s
                     | mode = Reassembly
                     , disassemblyChecked = nextChecked
@@ -247,6 +296,11 @@ update event s =
 
         _ ->
             s
+
+
+update : Msg -> State -> State
+update =
+    updateFor Caliber.default
 
 
 orientation : Mode -> ( Float, Float, Float )
@@ -284,8 +338,8 @@ orientation mode =
             ( -0.32, pi, 0 )
 
 
-orientationFor : State -> ( Float, Float, Float )
-orientationFor s =
+orientationForSpec : Caliber.Spec -> State -> ( Float, Float, Float )
+orientationForSpec spec s =
     let
         forSide side =
             case side of
@@ -297,13 +351,18 @@ orientationFor s =
     in
     case s.mode of
         Reassembly ->
-            forSide (Reassembly.stepAt s.reassemblyStep).side
+            forSide (Reassembly.stepAtIn spec.reassemblySteps s.reassemblyStep).side
 
         Disassembly ->
-            forSide (Disassembly.stepAt s.disassemblyStep).side
+            forSide (Disassembly.stepAtIn spec.disassemblySteps s.disassemblyStep).side
 
         other ->
             orientation other
+
+
+orientationFor : State -> ( Float, Float, Float )
+orientationFor =
+    orientationForSpec Caliber.default
 
 
 special mode =
@@ -330,19 +389,24 @@ shockScene =
         layer n nodes =
             E.object [ ( "id", E.string "bridges" ), ( "key", E.string (String.fromInt n) ), ( "offset", E.float 0 ), ( "color", E.int (hue n) ), ( "children", E.list identity nodes ) ]
     in
-    E.object [ ( "programs", Shaders.programs ), ( "layers", E.list identity [ layer 0 [ Shock.staff ], layer 1 (List.take 2 Shock.housing), layer 2 [ at 0 0 -0.088 [ Shock.jewel ] ], layer 3 [ Shock.cap ], layer 4 [ Shock.keeper ] ] ) ]
+    E.object [ ( "worldKey", E.string "diashock-study" ), ( "programs", Shaders.programs ), ( "layers", E.list identity [ layer 0 [ Shock.staff ], layer 1 (List.take 2 Shock.housing), layer 2 [ at 0 0 -0.088 [ Shock.jewel ] ], layer 3 [ Shock.cap ], layer 4 [ Shock.keeper ] ] ) ]
 
 
-parts mode =
+partsFor : Caliber.Spec -> Mode -> List Int
+partsFor spec mode =
+    let
+        nums =
+            Caliber.catalogueNumbers spec
+    in
     case mode of
         Stack ->
-            0 :: Catalogue.numbers
+            0 :: nums
 
         Plate ->
             [ 0 ]
 
         Keys ->
-            [ 0, 3, 14, 23, 24, 50, 51, 52, 53, 55, 56 ]
+            List.filter (\n -> n == 0 || List.member n nums) [ 0, 3, 14, 22, 23, 24, 50, 51, 52, 53, 55, 56 ]
 
         Seat ->
             [ 0, 32, 33, 34, 46 ]
@@ -357,18 +421,19 @@ parts mode =
             [ n ]
 
         Reassembly ->
-            0 :: Catalogue.numbers
+            0 :: nums
 
         Disassembly ->
-            0 :: Catalogue.numbers
+            0 :: nums
 
 
+parts : Mode -> List Int
+parts =
+    partsFor Caliber.default
 
--- Reverse the assembly order: back out the two screws, raise the cock,
--- then lift the wheel and fork off their pivots. Both meet at the same level.
 
-
-layout mode gap =
+layoutFor : Caliber.Spec -> Mode -> Float -> List ( Int, Float )
+layoutFor spec mode gap =
     let
         phase a b =
             eased ((gap - a) / (b - a))
@@ -430,7 +495,12 @@ layout mode gap =
                 _ ->
                     0
     in
-    List.map (\n -> ( n, lift n )) (parts mode)
+    List.map (\n -> ( n, lift n )) (partsFor spec mode)
+
+
+layout : Mode -> Float -> List ( Int, Float )
+layout =
+    layoutFor Caliber.default
 
 
 
@@ -438,11 +508,11 @@ layout mode gap =
 -- turn clockwise for the last 0.85 mm (estimated 0.18 mm pitch).
 
 
-screwTurn mode gap =
+screwTurn spec mode gap =
     if mode == Seat then
         let
             offsets =
-                Dict.fromList (layout mode gap)
+                Dict.fromList (layoutFor spec mode gap)
 
             lift =
                 Dict.get 32 offsets |> Maybe.withDefault 0
@@ -456,7 +526,7 @@ screwTurn mode gap =
         0
 
 
-frame v s =
+frameFor spec v s =
     let
         g =
             v.spread
@@ -526,7 +596,7 @@ frame v s =
                     )
 
         ( _, _, z ) =
-            orientationFor s
+            orientationForSpec spec s
 
         coding list =
             E.object (List.map (\( k, h ) -> ( String.fromInt k, E.float h )) list)
@@ -552,7 +622,7 @@ frame v s =
                                     * 7
                                  )
                                     :: ( 0, 0 )
-                                    :: List.map (\i -> ( i, 0 )) (List.filter ((<) n) Catalogue.numbers)
+                                    :: List.map (\i -> ( i, 0 )) (List.filter ((<) n) (Caliber.catalogueNumbers spec))
                                 )
                           )
                         ]
@@ -563,7 +633,7 @@ frame v s =
                 Reassembly ->
                     let
                         current =
-                            Reassembly.stepAt s.reassemblyStep
+                            Reassembly.stepAtIn spec.reassemblySteps s.reassemblyStep
 
                         dir =
                             case current.side of
@@ -574,7 +644,7 @@ frame v s =
                                     -1
 
                         prior =
-                            Reassembly.installedBefore s.reassemblyStep
+                            Reassembly.installedBeforeIn spec.reassemblySteps s.reassemblyStep
                                 |> List.map (\i -> ( i, 0 ))
 
                         activeLifts =
@@ -583,7 +653,7 @@ frame v s =
                                 |> List.indexedMap (\idx n -> ( n, dir * g * (4.4 + toFloat idx * 2.1) ))
 
                         beacons =
-                            Reassembly.visibleSpots s.reassemblyStep s.oilFilter
+                            Reassembly.visibleSpotsIn spec.lubricationPoints spec.reassemblySteps s.reassemblyStep s.oilFilter
                     in
                     [ ( "targets", E.list (String.fromInt >> E.string) (List.filter ((/=) 0) current.activeCadSteps) )
                     , ( "layout", coding (prior ++ activeLifts) )
@@ -593,7 +663,7 @@ frame v s =
                 Disassembly ->
                     let
                         current =
-                            Disassembly.stepAt s.disassemblyStep
+                            Disassembly.stepAtIn spec.disassemblySteps s.disassemblyStep
 
                         dir =
                             case current.side of
@@ -604,7 +674,7 @@ frame v s =
                                     -1
 
                         remaining =
-                            Disassembly.remainingAfter s.disassemblyStep
+                            Disassembly.remainingAfterIn spec.disassemblySteps s.disassemblyStep
                                 |> List.map (\i -> ( i, 0 ))
 
                         activeLifts =
@@ -618,7 +688,7 @@ frame v s =
                     ]
 
                 _ ->
-                    [ ( "layout", coding (layout s.mode g) ) ]
+                    [ ( "layout", coding (layoutFor spec s.mode g) ) ]
 
         release =
             E.null
@@ -638,7 +708,7 @@ frame v s =
             )
       )
     , ( "hidden", E.list E.string [] )
-    , ( "screwTurn", E.float (screwTurn s.mode g) )
+    , ( "screwTurn", E.float (screwTurn spec s.mode g) )
     , ( "diagram", E.bool s.diagram )
     , ( "shockRelease"
       , E.float
@@ -653,26 +723,36 @@ frame v s =
         ++ only
 
 
-serviceModeSwitch : State -> Html Msg
-serviceModeSwitch s =
+frame =
+    frameFor Caliber.default
+
+
+serviceModeSwitch : Caliber.Spec -> State -> Html Msg
+serviceModeSwitch spec s =
     let
+        disTotal =
+            List.length spec.disassemblySteps
+
+        reasmTotal =
+            List.length spec.reassemblySteps
+
         disDone =
-            Disassembly.completedCount s.disassemblyChecked
+            Disassembly.completedCountIn spec.disassemblySteps s.disassemblyChecked
 
         reasmDone =
-            Reassembly.completedCount s.checkedSteps
+            Reassembly.completedCountIn spec.reassemblySteps s.checkedSteps
     in
     div [ class "service-switch" ]
         [ button
             [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Disassembly ) ]
             , onClick (Choose Disassembly)
             ]
-            [ text ("Disassembly · " ++ String.fromInt disDone ++ "/" ++ String.fromInt Disassembly.stepCount) ]
+            [ text ("Disassembly · " ++ String.fromInt disDone ++ "/" ++ String.fromInt disTotal) ]
         , button
             [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Reassembly ) ]
             , onClick (Choose Reassembly)
             ]
-            [ text ("Reassembly · " ++ String.fromInt reasmDone ++ "/" ++ String.fromInt Reassembly.stepCount) ]
+            [ text ("Reassembly · " ++ String.fromInt reasmDone ++ "/" ++ String.fromInt reasmTotal) ]
         ]
 
 
@@ -726,7 +806,7 @@ riskBadge risk =
 
 beaconCard : Disassembly.Beacon -> Html Msg
 beaconCard b =
-    div [ classList [ ( "oil-card", True ), ( "oil-dry", b.risk == Disassembly.TensionHazard || b.risk == Disassembly.SpringLaunch ) ] ]
+    div [ classList [ ( "oil-card", True ), ( "oil-dry", b.risk == Disassembly.TensionHazard || b.risk == Disassembly.SpringLaunch || b.risk == Disassembly.EsdHazard ) ] ]
         [ div [ class "oil-card-head" ]
             [ riskBadge b.risk
             , span [ class "oil-label" ] [ text b.label ]
@@ -735,17 +815,17 @@ beaconCard b =
         ]
 
 
-disassemblyView : Float -> Crown.State -> State -> Html Msg
-disassemblyView elapsed crown s =
+disassemblyView : Caliber.Spec -> Float -> Crown.State -> State -> Html Msg
+disassemblyView spec elapsed crown s =
     let
         current =
-            Disassembly.stepAt s.disassemblyStep
+            Disassembly.stepAtIn spec.disassemblySteps s.disassemblyStep
 
         doneCount =
-            Disassembly.completedCount s.disassemblyChecked
+            Disassembly.completedCountIn spec.disassemblySteps s.disassemblyChecked
 
         total =
-            Disassembly.stepCount
+            max 1 (List.length spec.disassemblySteps)
 
         pct =
             String.fromInt (round (100 * toFloat doneCount / toFloat total)) ++ "%"
@@ -793,7 +873,7 @@ disassemblyView elapsed crown s =
         phaseGroup phase =
             let
                 groupSteps =
-                    Disassembly.allSteps |> List.filter (\st -> st.phaseIndex == phase.index)
+                    spec.disassemblySteps |> List.filter (\st -> st.phaseIndex == phase.index)
 
                 groupDone =
                     groupSteps |> List.filter (\st -> Set.member st.id s.disassemblyChecked) |> List.length
@@ -808,9 +888,9 @@ disassemblyView elapsed crown s =
     in
     aside [ class "pair-panel build-panel service-panel", A.attribute "aria-label" "Disassembly guide" ]
         [ div [ class "service-head" ]
-            [ serviceModeSwitch s
+            [ serviceModeSwitch spec s
             , div [ class "service-title-row" ]
-                [ span [ class "caption" ] [ text ("DISASSEMBLY CHECKLIST · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
+                [ span [ class "caption" ] [ text (spec.code ++ " DISASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
                 , button [ class "reset-btn", onClick ResetDisassemblyChecklist, A.title "Clear disassembly checklist" ] [ text "Reset" ]
                 ]
             , div [ class "progress-track" ]
@@ -851,27 +931,30 @@ disassemblyView elapsed crown s =
                 ]
             ]
         , div [ class "list checklist-scroll" ]
-            (List.map phaseGroup Disassembly.phases)
+            (List.map phaseGroup spec.disassemblyPhases)
         ]
 
 
-reassemblyView : Float -> Crown.State -> State -> Html Msg
-reassemblyView elapsed crown s =
+reassemblyView : Caliber.Spec -> Float -> Crown.State -> State -> Html Msg
+reassemblyView spec elapsed crown s =
     let
         current =
-            Reassembly.stepAt s.reassemblyStep
+            Reassembly.stepAtIn spec.reassemblySteps s.reassemblyStep
 
         doneCount =
-            Reassembly.completedCount s.checkedSteps
+            Reassembly.completedCountIn spec.reassemblySteps s.checkedSteps
 
         total =
-            Reassembly.stepCount
+            max 1 (List.length spec.reassemblySteps)
 
         pct =
             String.fromInt (round (100 * toFloat doneCount / toFloat total)) ++ "%"
 
         stepSpots =
-            current.spotIds |> List.filterMap Lubrication.byId
+            current.spotIds |> List.filterMap (Lubrication.byIdIn spec.lubricationPoints)
+
+        availableOils =
+            Lubrication.oilsIn spec.lubricationPoints
 
         filterPill f =
             let
@@ -900,7 +983,16 @@ reassemblyView elapsed crown s =
 
                 WindTrain ->
                     div [ class "checkpoint-box" ]
-                        [ button [ class "gold", onClick WindTurn ] [ text "Test: Wind crown +1 turn" ] ]
+                        [ button [ class "gold", onClick WindTurn ]
+                            [ text
+                                (if spec.capabilities.hasAutoWinding then
+                                    "Test: Spin rotor / wind +1 turn"
+
+                                 else
+                                    "Test: Wind crown +1 turn"
+                                )
+                            ]
+                        ]
 
         stepRow step =
             let
@@ -911,7 +1003,7 @@ reassemblyView elapsed crown s =
                     step.id == s.reassemblyStep
 
                 rowSpots =
-                    step.spotIds |> List.filterMap Lubrication.byId
+                    step.spotIds |> List.filterMap (Lubrication.byIdIn spec.lubricationPoints)
 
                 dots =
                     rowSpots
@@ -935,7 +1027,7 @@ reassemblyView elapsed crown s =
         phaseGroup phase =
             let
                 groupSteps =
-                    Reassembly.allSteps |> List.filter (\st -> st.phaseIndex == phase.index)
+                    spec.reassemblySteps |> List.filter (\st -> st.phaseIndex == phase.index)
 
                 groupDone =
                     groupSteps |> List.filter (\st -> Set.member st.id s.checkedSteps) |> List.length
@@ -950,9 +1042,9 @@ reassemblyView elapsed crown s =
     in
     aside [ class "pair-panel build-panel service-panel", A.attribute "aria-label" "Reassembly and lubrication guide" ]
         [ div [ class "service-head" ]
-            [ serviceModeSwitch s
+            [ serviceModeSwitch spec s
             , div [ class "service-title-row" ]
-                [ span [ class "caption" ] [ text ("REASSEMBLY CHECKLIST · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
+                [ span [ class "caption" ] [ text (spec.code ++ " REASSEMBLY · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
                 , button [ class "reset-btn", onClick ResetChecklist, A.title "Clear reassembly checklist" ] [ text "Reset" ]
                 ]
             , div [ class "progress-track" ]
@@ -997,21 +1089,21 @@ reassemblyView elapsed crown s =
              , filterPill StepOnly
              , filterPill AllSpots
              ]
-                ++ List.map (OnlyOil >> filterPill) Lubrication.allOils
+                ++ List.map (OnlyOil >> filterPill) availableOils
             )
         , div [ class "list checklist-scroll" ]
-            (List.map phaseGroup Reassembly.phases)
+            (List.map phaseGroup spec.reassemblyPhases)
         ]
 
 
-view : Float -> Crown.State -> State -> Html Msg
-view elapsed crown s =
+viewFor : Caliber.Spec -> Float -> Crown.State -> State -> Html Msg
+viewFor spec elapsed crown s =
     case s.mode of
         Disassembly ->
-            disassemblyView elapsed crown s
+            disassemblyView spec elapsed crown s
 
         Reassembly ->
-            reassemblyView elapsed crown s
+            reassemblyView spec elapsed crown s
 
         _ ->
             let
@@ -1033,6 +1125,12 @@ view elapsed crown s =
 
                 preset label content =
                     div [ class "study-card" ] [ div [ class "caption" ] [ text label ], div [ class "desc" ] [ text content ] ]
+
+                firstNum =
+                    Caliber.catalogueNumbers spec |> List.head |> Maybe.withDefault 1
+
+                lastNum =
+                    Caliber.catalogueNumbers spec |> List.reverse |> List.head |> Maybe.withDefault 56
 
                 info =
                     case s.mode of
@@ -1057,11 +1155,11 @@ view elapsed crown s =
                         Part n ->
                             let
                                 item =
-                                    Catalogue.get n
+                                    Caliber.catalogueGet spec n
                             in
                             div []
                                 [ preset ("Fig. " ++ String.fromInt n ++ " · " ++ item.code) item.name
-                                , div [ class "steps" ] [ button [ class "outline", A.disabled (n == 1), onClick (Choose (Part (Catalogue.previous n))) ] [ text "Previous" ], button [ class "outline", A.disabled (n == 56), onClick (Choose (Part (Catalogue.next n))) ] [ text "Next" ] ]
+                                , div [ class "steps" ] [ button [ class "outline", A.disabled (n == firstNum), onClick (Choose (Part (Caliber.prevStep spec n))) ] [ text "Previous" ], button [ class "outline", A.disabled (n == lastNum), onClick (Choose (Part (Caliber.nextStep spec n))) ] [ text "Next" ] ]
                                 , div [ class "steps" ]
                                     [ button [ class "outline", onClick Context ]
                                         [ text
@@ -1081,20 +1179,28 @@ view elapsed crown s =
 
                         Disassembly ->
                             text ""
+
+                studyItems =
+                    [ ( Disassembly, "Disassembly guide", "00" )
+                    , ( Reassembly, "Reassembly & Oiling", "01" )
+                    , ( Stack, "Complete stack", "02" )
+                    , ( Plate, "Main plate", "03" )
+                    ]
+                        ++ (if spec.capabilities.isQuartz then
+                                []
+
+                            else
+                                [ ( Seat, "Fit escapement", "04" )
+                                , ( Keys, "Keyless works", "05" )
+                                , ( Diashock, "Diashock", "06" )
+                                , ( Jewel, "Hole jewel", "07" )
+                                ]
+                           )
             in
             aside [ class "pair-panel build-panel", A.attribute "aria-label" "Exploded view" ]
                 [ div [ class "list" ]
-                    (div [ class "caption" ] [ text "ASSEMBLIES · EXPLODED" ]
-                        :: List.map menu
-                            [ ( Disassembly, "Disassembly guide", "00" )
-                            , ( Reassembly, "Reassembly & Oiling", "01" )
-                            , ( Stack, "Complete stack", "02" )
-                            , ( Plate, "Main plate", "03" )
-                            , ( Seat, "Fit escapement", "04" )
-                            , ( Keys, "Keyless works", "05" )
-                            , ( Diashock, "Diashock", "06" )
-                            , ( Jewel, "Hole jewel", "07" )
-                            ]
+                    (div [ class "caption" ] [ text ("ASSEMBLIES · " ++ spec.code) ]
+                        :: List.map menu studyItems
                         ++ [ Html.select [ class "part-select", A.attribute "aria-label" "Service step", onInput (String.toInt >> Maybe.withDefault 1 >> Part >> Choose) ]
                                 (Html.option
                                     [ A.disabled True
@@ -1108,7 +1214,7 @@ view elapsed crown s =
                                         )
                                     ]
                                     [ text "Browse service steps" ]
-                                    :: List.map (\a -> Html.option [ A.selected (s.mode == Part a.number), A.value (String.fromInt a.number) ] [ text (String.fromInt a.number ++ " · " ++ a.name) ]) Catalogue.entries
+                                    :: List.map (\a -> Html.option [ A.selected (s.mode == Part a.number), A.value (String.fromInt a.number) ] [ text (String.fromInt a.number ++ " · " ++ a.name) ]) spec.catalogue
                                 )
                            , info
                            ]
@@ -1134,6 +1240,11 @@ view elapsed crown s =
                         )
                     ]
                 ]
+
+
+view : Float -> Crown.State -> State -> Html Msg
+view =
+    viewFor Caliber.default
 
 
 controls : State -> Html Msg

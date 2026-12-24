@@ -1,8 +1,9 @@
-module Inspection exposing (Msg(..), State, dock, initial, panel, picker, separation, stage, update)
+module Inspection exposing (Msg(..), State, dock, initial, initialFor, panel, picker, separation, stage, update)
 
 import Cad exposing (..)
 import CadDrive
 import CadScene
+import Caliber
 import Crown
 import EscapementSubsystem
 import Format exposing (fixed)
@@ -48,6 +49,7 @@ type alias State =
     , control : Control
     , draft : Perturbation
     , applied : Perturbation
+    , bundleBase : String
     , assembly : Assembly
     , assemblyJson : E.Value
     , verification : Verification
@@ -146,14 +148,15 @@ nextPose s =
     modBy (max 1 (List.length s.assembly.dynamicPoses)) (s.poseIndex + 1)
 
 
-initial : State
-initial =
+initialFor : Caliber.Spec -> State
+initialFor spec =
     { tab = Overview
     , control = Section
     , draft = Cad.nominalPerturbation
     , applied = Cad.nominalPerturbation
-    , assembly = CadScene.nominal
-    , assemblyJson = CadScene.assembly
+    , bundleBase = spec.bundleBase
+    , assembly = spec.cadAssembly
+    , assemblyJson = spec.cadAssemblyJson
     , verification = Verifying
     , exportError = Nothing
     , selectedPart = ""
@@ -171,6 +174,11 @@ initial =
     , mcTolMm = 0.025
     , mcReport = EscapementSubsystem.sensitivity 0.025 1000
     }
+
+
+initial : State
+initial =
+    initialFor Caliber.default
 
 
 command : String -> State -> State
@@ -525,6 +533,7 @@ stage elapsed reserve crownState s =
         asmProp =
             E.object
                 [ ( "key", E.string (perturbationKey s.applied) )
+                , ( "bundle", E.string s.bundleBase )
                 , ( "payload", s.assemblyJson )
                 ]
     in
