@@ -163,6 +163,16 @@
 .service-nav .steps {
   margin: 0;
 }
+.service-nav .steps button {
+  height: auto;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.service-nav .steps button.gold {
+  flex: 1.55;
+}
 @media (max-width: 650px) {
   .service-active {
     max-height: 36vh;
