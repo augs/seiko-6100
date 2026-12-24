@@ -41,16 +41,29 @@ function lettering(spec) {
   );
 }
 
+const isWebKitMobile =
+  typeof navigator !== "undefined" &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ||
+    (/^((?!chrome|android).)*safari/i.test(navigator.userAgent) &&
+      navigator.maxTouchPoints > 0));
+
 export class Stage extends HTMLElement {
   constructor() {
     super();
-    this.renderer = new T.WebGLRenderer({ alpha: true });
+    this.renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
     this.scene = new T.Scene();
     this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100.1);
     this.camera.position.z = 50;
+    const depthTexture = new T.DepthTexture(1, 1);
+    depthTexture.type = T.UnsignedIntType;
+    depthTexture.minFilter = T.NearestFilter;
+    depthTexture.magFilter = T.NearestFilter;
     this.target = new T.WebGLRenderTarget(1, 1, {
-      depthTexture: new T.DepthTexture(1, 1),
-      samples: 4,
+      depthTexture,
+      // Apple WebKit/Metal fails to resolve multisampled DepthTexture cleanly;
+      // render directly into a crisp Retina (2x) non-MSAA FBO on iOS/iPadOS.
+      samples: isWebKitMobile ? 0 : 4,
     });
     this.post = new T.Scene();
     this.ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
@@ -65,10 +78,10 @@ export class Stage extends HTMLElement {
     this.observer = new ResizeObserver(() => {
       this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
       this.renderer.setSize(this.clientWidth, this.clientHeight);
-      this.target.setSize(
-        this.renderer.domElement.width,
-        this.renderer.domElement.height,
-      );
+      const pw = Math.max(1, this.renderer.domElement.width);
+      const ph = Math.max(1, this.renderer.domElement.height);
+      this.target.setSize(pw, ph);
+      if (this.pass) this.pass.uniforms.resolution.value.set(pw, ph);
       const size = { width: this.clientWidth, height: this.clientHeight };
       const { size: old, lastFrame: frame } = this;
       this.size = size;
@@ -166,6 +179,12 @@ export class Stage extends HTMLElement {
           img: { value: this.target.texture },
           depth: { value: this.target.depthTexture },
           scale: { value: new T.Vector2() },
+          resolution: {
+            value: new T.Vector2(
+              Math.max(1, this.renderer.domElement.width),
+              Math.max(1, this.renderer.domElement.height),
+            ),
+          },
           diagram: { value: false },
         },
         vertexShader: programs.postVertex,

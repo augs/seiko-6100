@@ -135,6 +135,52 @@ function surface(id, piece) {
     return { color: 0xe3e8f2, finish: 18 };
   if (role === "bearing-head") return { color: 0xaba99b, finish: 27 };
   if (id === "ratchet-screw") return { color: 0xe0dcce, finish: 28 };
+  const isQuartzPart = id.startsWith("a710-") || id.startsWith("s8f56-");
+  if (isQuartzPart) {
+    if (color === 0xd83868 || color === 0xe84b8a)
+      return { color: 0xbf245e, finish: 11 };
+    if (
+      color === 0x145338 ||
+      color === 0x165b3e ||
+      color === 0x1d6b4a ||
+      color === 0x195e40
+    )
+      return { color: 0x165b3e, finish: 36 };
+    if (color === 0x2c8c5e || color === 0x2a7d56)
+      return { color: 0x2e9463, finish: 38 };
+    if (color === 0x1d2d4c) return { color: 0x182b4d, finish: 37 };
+    if (color === 0xc86e34 || color === 0xb85e28)
+      return { color: 0xc86e34, finish: 21 };
+    if (
+      [
+        0x1e222a, 0x1a1e26, 0x2b303a, 0x4a5568, 0x525965, 0xf4f6f9, 0xf2f4f8,
+        0xefece4, 0x9c7648, 0xe04f44, 0x2e3440,
+      ].includes(color)
+    )
+      return { color, finish: 9 };
+    if (
+      [
+        0xf0c24b, 0xe8be50, 0xe0ba58, 0xe4c368, 0xdfba58, 0xe8c86e, 0xd8a63a,
+        0xd8b85c, 0xdeb958, 0xd8b454, 0xe4c776, 0xe2c16b, 0xd8bd74, 0xc49a3e,
+      ].includes(color)
+    )
+      return { color, finish: 20 };
+    if (id === "s8f56-plate" || id === "a710-plate")
+      return { color: 0xc9c7bb, finish: 35 };
+    if (
+      [
+        "s8f56-train-bridge",
+        "s8f56-cal-plate",
+        "s8f56-circuit-cover",
+        "a710-train-bridge",
+        "a710-circuit-supporter",
+      ].includes(id)
+    )
+      return { color: 0xc9c7bb, finish: 13 };
+    if (id.includes("battery") && color === 0xdce1e8)
+      return { color: 0xd8dde5, finish: 25 };
+    return { color, finish: 14 };
+  }
   if ([6, 8, 10, 18, 20, 26, 28, 30, 32, 37, 47, 50].includes(step))
     return { color: 0xd3d1c4, finish: 17 };
   if (role === "weight") return { color: 0xada99b, finish: 16 };

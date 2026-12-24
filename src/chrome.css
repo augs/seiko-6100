@@ -667,6 +667,27 @@ photo-overlay,
     gap: 8px;
     padding: 0 12px;
   }
+  .masthead h1 {
+    gap: 6px;
+    font-size: 16px;
+  }
+  .maker {
+    width: 54px;
+  }
+  .brand-text {
+    font-size: 13px;
+    letter-spacing: 0.1em;
+  }
+  .caliber-picker {
+    max-width: 148px;
+    height: 26px;
+    padding: 0 22px 0 8px;
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+  }
+  .caliber-badge {
+    display: none;
+  }
   header .actions {
     gap: 6px;
   }

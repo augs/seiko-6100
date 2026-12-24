@@ -262,12 +262,21 @@ main:before {
     center/22px 22px;
   mask-image: radial-gradient(ellipse, #000 50%, #0008);
 }
-watch-stage {
+watch-stage,
+cad-stage {
   cursor: grab;
   touch-action: none;
+}
+watch-stage {
   filter: drop-shadow(1px 15px 19px #0008);
 }
-watch-stage:active {
+@media (pointer: coarse) {
+  watch-stage {
+    filter: none;
+  }
+}
+watch-stage:active,
+cad-stage:active {
   cursor: grabbing;
 }
 canvas {

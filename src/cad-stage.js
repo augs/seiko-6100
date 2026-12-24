@@ -484,21 +484,43 @@ export class CadStage extends HTMLElement {
   makeMaterial(id, piece) {
     const { color, finish } = metal(id, piece);
     const rubber = id === "crown-gasket";
+    const isMatte = rubber || finish === 9;
+    const isPcb = finish === 36;
+    const isPcbTrace = finish === 38;
+    const isSolar = finish === 37;
     const isRuby = finish === 11 || finish === 30;
     const isBlued = piece.color === 0x3d5e96;
     const isGold = finish === 20 || finish === 21 || color === 0xf2b853;
     const mat = new T.MeshStandardMaterial({
       color,
-      metalness: rubber
-        ? 0
-        : isRuby
-          ? 0.12
-          : isGold
-            ? 0.85
-            : id === "main-plate"
-              ? 0.85
-              : 0.9,
-      roughness: rubber ? 0.86 : isRuby ? 0.14 : isBlued ? 0.2 : 0.3,
+      metalness: isMatte
+        ? 0.04
+        : isPcb
+          ? 0.14
+          : isPcbTrace
+            ? 0.45
+            : isSolar
+              ? 0.25
+              : isRuby
+                ? 0.12
+                : isGold
+                  ? 0.84
+                  : id === "main-plate" || id.endsWith("-plate")
+                    ? 0.85
+                    : 0.88,
+      roughness: isMatte
+        ? 0.78
+        : isPcb
+          ? 0.44
+          : isPcbTrace
+            ? 0.34
+            : isSolar
+              ? 0.18
+              : isRuby
+                ? 0.14
+                : isBlued
+                  ? 0.2
+                  : 0.3,
       emissive: isRuby ? 0x660b33 : 0x000000,
       emissiveIntensity: isRuby ? 0.18 : 0,
       side: T.DoubleSide,

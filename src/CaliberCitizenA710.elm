@@ -68,8 +68,38 @@ minXY =
 
 
 -- =============================================================================
--- OPEN CASCADE 3D BLOCK CAD (CITIZEN A710G ECO-DRIVE SOLAR QUARTZ · 22 PARTS)
+-- OPEN CASCADE 3D SCULPTED CAD (CITIZEN A710G ECO-DRIVE SOLAR QUARTZ · 24 PARTS)
 -- =============================================================================
+
+
+spokedWheelSolid : Int -> Float -> Float -> Float -> Int -> Float -> Float -> Solid
+spokedWheelSolid teeth pitchR rimInnerR hubR spokes zMin h =
+    let
+        stepAngle =
+            tau / toFloat spokes
+
+        halfGap =
+            stepAngle * 0.34
+
+        windowAt i =
+            let
+                a0 =
+                    toFloat i * stepAngle - halfGap
+
+                a1 =
+                    toFloat i * stepAngle + halfGap
+            in
+            ringOutline hubR rimInnerR a0 a1 10
+
+        windows =
+            List.map windowAt (List.range 0 (spokes - 1))
+    in
+    Prism
+        { outline = Cycloid.cadOutline teeth 8 pitchR
+        , holes = windows
+        , zMin = zMin
+        , height = h
+        }
 
 
 ringOutline : Float -> Float -> Float -> Float -> Int -> List Point
@@ -84,10 +114,103 @@ ringOutline rInner rOuter aStart aEnd steps =
     outer ++ inner
 
 
+roundedRectOutline : Float -> Float -> Float -> Float -> Float -> List Point
+roundedRectOutline x0 y0 x1 y1 rRaw =
+    let
+        r =
+            min rRaw (min ((x1 - x0) * 0.45) ((y1 - y0) * 0.45))
+
+        corner cx cy a0 a1 =
+            arc r a0 a1 6 |> List.map (\( x, y ) -> ( cx + x, cy + y ))
+    in
+    corner (x1 - r) (y0 + r) (-pi / 2) 0
+        ++ corner (x1 - r) (y1 - r) 0 (pi / 2)
+        ++ corner (x0 + r) (y1 - r) (pi / 2) pi
+        ++ corner (x0 + r) (y0 + r) pi (1.5 * pi)
+
+
+capsuleOutline : Point -> Point -> Float -> List Point
+capsuleOutline ( x0, y0 ) ( x1, y1 ) r =
+    let
+        ang =
+            atan2 (y1 - y0) (x1 - x0)
+
+        end1 =
+            arc r (ang - pi / 2) (ang + pi / 2) 10 |> List.map (\( x, y ) -> ( x1 + x, y1 + y ))
+
+        end0 =
+            arc r (ang + pi / 2) (ang + 1.5 * pi) 10 |> List.map (\( x, y ) -> ( x0 + x, y0 + y ))
+    in
+    end1 ++ end0
+
+
+traceSegment : Point -> Point -> Float -> Float -> Float -> Solid
+traceSegment p0 p1 halfW zMin h =
+    Paint 0x002C8C5E
+        (Prism
+            { outline = capsuleOutline p0 p1 halfW
+            , holes = []
+            , zMin = zMin
+            , height = h
+            }
+        )
+
+
+enigPad : Point -> Float -> Float -> Float -> Float -> Solid
+enigPad ( x, y ) outerR boreR zMin h =
+    Paint 0x00F0C24B
+        (Cylinder { x = x, y = y, zMin = zMin, radius = outerR, height = h, bore = boreR })
+
+
+smdCapacitor : Point -> Float -> Float -> Float -> Solid
+smdCapacitor ( x, y ) rz zMin h =
+    Transform
+        { x = x
+        , y = y
+        , z = 0
+        , rz = rz
+        , solid =
+            Fuse
+                [ Paint 0x009C7648
+                    (Prism
+                        { outline = roundedRectOutline -0.45 -0.28 0.45 0.28 0.06
+                        , holes = []
+                        , zMin = zMin
+                        , height = h
+                        }
+                    )
+                , Paint 0x00D8DDE5
+                    (Prism
+                        { outline = roundedRectOutline -0.64 -0.3 -0.4 0.3 0.05
+                        , holes = []
+                        , zMin = zMin
+                        , height = h + 0.01
+                        }
+                    )
+                , Paint 0x00D8DDE5
+                    (Prism
+                        { outline = roundedRectOutline 0.4 -0.3 0.64 0.3 0.05
+                        , holes = []
+                        , zMin = zMin
+                        , height = h + 0.01
+                        }
+                    )
+                ]
+        }
+
+
+rubyJewel : Point -> Float -> Float -> Float -> Solid
+rubyJewel ( x, y ) zMin outerR h =
+    Fuse
+        [ Paint 0x00D8BD74 (Cylinder { x = x, y = y, zMin = zMin, radius = outerR * 1.28, height = h * 0.85, bore = outerR * 0.96 })
+        , Paint 0x00E84B8A (Cylinder { x = x, y = y, zMin = zMin + 0.01, radius = outerR, height = h, bore = outerR * 0.32 })
+        ]
+
+
 screwSolid : Point -> Float -> Float -> Float -> Solid
 screwSolid ( x, y ) zMin headR h =
     Fuse
-        [ Cylinder { x = x, y = y, zMin = zMin - 0.04, radius = headR * 0.52, height = 0.08, bore = 0 }
+        [ Cylinder { x = x, y = y, zMin = zMin - 0.04, radius = headR * 0.48, height = 0.08, bore = 0 }
         , Cut
             (Cylinder { x = x, y = y, zMin = zMin, radius = headR, height = h, bore = 0 })
             [ Transform
@@ -98,14 +221,14 @@ screwSolid ( x, y ) zMin headR h =
                 , solid =
                     Prism
                         { outline =
-                            [ ( -headR * 1.1, -0.06 )
-                            , ( headR * 1.1, -0.06 )
-                            , ( headR * 1.1, 0.06 )
-                            , ( -headR * 1.1, 0.06 )
+                            [ ( -headR * 1.05, -0.045 )
+                            , ( headR * 1.05, -0.045 )
+                            , ( headR * 1.05, 0.045 )
+                            , ( -headR * 1.05, 0.045 )
                             ]
                         , holes = []
-                        , zMin = zMin + h * 0.52
-                        , height = h * 0.6
+                        , zMin = zMin + h * 0.56
+                        , height = h * 0.52
                         }
                 }
             ]
@@ -121,32 +244,56 @@ platePart =
         ( rx, ry ) =
             rotorXY
 
-        base =
+        ( fx, fy ) =
+            fifthXY
+
+        ( tx, ty ) =
+            thirdXY
+
+        ( cx, cy ) =
+            coilXY
+
+        chassis =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 0.42, radius = 12.6, height = 0.84, bore = 0.9 })
-                [ Cylinder { x = bx, y = by, zMin = 0.72, radius = 5.05, height = 0.6, bore = 0 }
-                , Cylinder { x = rx, y = ry, zMin = 0.95, radius = 1.55, height = 0.36, bore = 0 }
-                , Transform
-                    { x = 8.4
-                    , y = 0
-                    , z = 0
-                    , rz = 0
-                    , solid =
-                        Prism
-                            { outline = [ ( -3.5, -0.85 ), ( 4.4, -0.85 ), ( 4.4, 0.85 ), ( -3.5, 0.85 ) ]
-                            , holes = []
-                            , zMin = 0.74
-                            , height = 0.58
-                            }
+                (Fuse
+                    [ Cylinder { x = 0, y = 0, zMin = 0.42, radius = 12.6, height = 0.36, bore = 0.9 }
+                    , Cylinder { x = 0, y = 0, zMin = 0.74, radius = 12.15, height = 0.52, bore = 0.9 }
+                    ]
+                )
+                [ -- MT920 battery pocket & rotor / train / coil recesses
+                  Cylinder { x = bx, y = by, zMin = 0.72, radius = 5.08, height = 0.6, bore = 0 }
+                , Cylinder { x = rx, y = ry, zMin = 0.92, radius = 1.55, height = 0.38, bore = 0 }
+                , Cylinder { x = fx, y = fy, zMin = 0.98, radius = 2.05, height = 0.32, bore = 0 }
+                , Cylinder { x = tx, y = ty, zMin = 0.98, radius = 2.05, height = 0.32, bore = 0 }
+                , Cylinder { x = 0, y = 0, zMin = 0.98, radius = 2.55, height = 0.32, bore = 0 }
+                , Prism
+                    { outline = roundedRectOutline (cx - 4.3) (cy - 1.35) (cx + 4.3) (cy + 1.35) 0.65
+                    , holes = []
+                    , zMin = 1.0
+                    , height = 0.3
+                    }
+                , -- Setting stem channel at 3 o'clock
+                  Prism
+                    { outline = roundedRectOutline 4.9 -0.88 12.8 0.88 0.32
+                    , holes = []
+                    , zMin = 0.74
+                    , height = 0.58
                     }
                 ]
+
+        jewels =
+            [ rubyJewel rotorXY 0.88 0.36 0.14
+            , rubyJewel fifthXY 0.94 0.36 0.14
+            , rubyJewel thirdXY 0.94 0.36 0.14
+            , rubyJewel ( 0, 0 ) 0.94 0.38 0.14
+            ]
     in
     { id = "a710-plate"
     , reference = "750-C48"
     , name = "Plate complete (main plate)"
     , catalogueStep = 0
     , material = NickelSilver
-    , solid = base
+    , solid = Fuse (chassis :: jewels)
     , datums = [ Plane "main-plate-top" 1.26 ]
     , dimensions = [ ( "Casing diameter", Documented 25.6 (PublishedSpec "11½‴ Citizen A710G Eco-Drive chassis") ) ]
     , color = 0x00B8BEC8
@@ -458,23 +605,21 @@ statorPart =
         ( rx, ry ) =
             rotorXY
 
+        ( cx, cy ) =
+            coilXY
+
         body =
             Cut
-                (Prism
-                    { outline =
-                        [ ( rx - 2.6, ry - 1.5 )
-                        , ( rx + 2.4, ry - 1.5 )
-                        , ( rx + 2.6, ry + 3.8 )
-                        , ( rx - 5.2, ry + 3.8 )
-                        , ( rx - 5.2, ry + 1.8 )
-                        , ( rx - 2.6, ry + 1.5 )
-                        ]
-                    , holes = []
-                    , zMin = 1.32
-                    , height = 0.28
-                    }
+                (Fuse
+                    [ Cylinder { x = rx, y = ry, zMin = 1.32, radius = 2.15, height = 0.28, bore = 0 }
+                    , Prism { outline = capsuleOutline ( cx - 3.6, cy ) ( rx - 0.7, ry + 1.1 ) 0.88, holes = [], zMin = 1.32, height = 0.28 }
+                    , Prism { outline = capsuleOutline ( cx + 3.4, cy ) ( rx + 1.0, ry + 0.8 ) 0.88, holes = [], zMin = 1.32, height = 0.28 }
+                    ]
                 )
-                [ Cylinder { x = rx, y = ry, zMin = 1.28, radius = 1.28, height = 0.36, bore = 0 } ]
+                [ Cylinder { x = rx, y = ry, zMin = 1.28, radius = 1.28, height = 0.36, bore = 0 }
+                , Cylinder { x = rx + 1.4, y = ry - 1.4, zMin = 1.28, radius = 0.48, height = 0.36, bore = 0 }
+                , Cylinder { x = rx - 1.4, y = ry + 1.4, zMin = 1.28, radius = 0.48, height = 0.36, bore = 0 }
+                ]
     in
     { id = "a710-stator"
     , reference = "190-163"
@@ -497,32 +642,49 @@ coilUnitPart =
             coilXY
 
         core =
-            Prism
-                { outline = [ ( cx - 4.1, cy - 0.72 ), ( cx + 4.1, cy - 0.72 ), ( cx + 4.1, cy + 0.72 ), ( cx - 4.1, cy + 0.72 ) ]
-                , holes = []
-                , zMin = 1.66
-                , height = 0.32
-                }
+            Paint 0x00929CA8
+                (Cut
+                    (Fuse
+                        [ Prism { outline = capsuleOutline ( cx - 4.0, cy ) ( cx + 4.0, cy ) 0.62, holes = [], zMin = 1.66, height = 0.32 }
+                        , Cylinder { x = cx - 3.85, y = cy, zMin = 1.66, radius = 0.88, height = 0.32, bore = 0 }
+                        , Cylinder { x = cx + 3.85, y = cy, zMin = 1.66, radius = 0.88, height = 0.32, bore = 0 }
+                        ]
+                    )
+                    [ Cylinder { x = cx + 3.85, y = cy, zMin = 1.6, radius = 0.34, height = 0.44, bore = 0 } ]
+                )
+
+        flangeL =
+            Paint 0x002B303A
+                (Prism { outline = roundedRectOutline (cx - 3.05) (cy - 1.1) (cx - 2.68) (cy + 1.1) 0.14, holes = [], zMin = 1.64, height = 0.56 })
+
+        flangeR =
+            Paint 0x002B303A
+                (Prism { outline = roundedRectOutline (cx + 2.68) (cy - 1.1) (cx + 3.05) (cy + 1.1) 0.14, holes = [], zMin = 1.64, height = 0.56 })
 
         copperBobbin =
             Paint 0x00C86E34
-                (Prism
-                    { outline = [ ( cx - 2.85, cy - 1.05 ), ( cx + 2.85, cy - 1.05 ), ( cx + 2.85, cy + 1.05 ), ( cx - 2.85, cy + 1.05 ) ]
-                    , holes = []
-                    , zMin = 1.64
-                    , height = 0.56
-                    }
+                (Fuse
+                    [ Prism { outline = roundedRectOutline (cx - 2.7) (cy - 1.02) (cx + 2.7) (cy + 1.02) 0.32, holes = [], zMin = 1.68, height = 0.48 }
+                    , Prism { outline = roundedRectOutline (cx - 2.65) (cy - 0.78) (cx + 2.65) (cy + 0.78) 0.22, holes = [], zMin = 1.64, height = 0.56 }
+                    ]
                 )
 
+        leadBoard =
+            Fuse
+                [ Paint 0x00165B3E (Prism { outline = roundedRectOutline (cx + 1.2) (cy - 1.55) (cx + 3.0) (cy - 0.95) 0.12, holes = [], zMin = 2.08, height = 0.08 })
+                , enigPad ( cx + 1.75, cy - 1.26 ) 0.26 0.07 2.16 0.04
+                , enigPad ( cx + 2.48, cy - 1.26 ) 0.26 0.07 2.16 0.04
+                ]
+
         coilScrew =
-            screwSolid ( cx - 3.45, cy ) 1.98 0.48 0.1
+            screwSolid ( cx - 3.85, cy ) 1.98 0.48 0.1
     in
     { id = "a710-coil-unit"
     , reference = "246-173 / 922-171"
     , name = "Coil unit (copper stepping coil) & screw"
     , catalogueStep = 31
     , material = Brass
-    , solid = Fuse [ core, copperBobbin, coilScrew ]
+    , solid = Fuse [ core, flangeL, flangeR, copperBobbin, leadBoard, coilScrew ]
     , datums = [ Plane "a710-coil-top" 2.2 ]
     , dimensions = [ ( "Winding wire", PublishedSpec "Ultra-fine ~20 µm enameled copper wire — ESD/slip hazard" |> Documented 0.02 ) ]
     , color = 0x00C86E34
@@ -538,7 +700,8 @@ rotorPart =
             rotorXY
 
         magnet =
-            Cylinder { x = rx, y = ry, zMin = 1.36, radius = 0.92, height = 0.24, bore = 0 }
+            Paint 0x002B303A
+                (Cylinder { x = rx, y = ry, zMin = 1.36, radius = 0.92, height = 0.24, bore = 0.32 })
 
         pinion =
             Paint 0x00D8DDE5
@@ -572,10 +735,8 @@ fifthWheelPart =
                 , rz = 0
                 , solid =
                     Fuse
-                        [ Cut
-                            (Prism { outline = Cycloid.cadOutline 40 8 1.95, holes = [], zMin = 1.56, height = 0.16 })
-                            [ Cylinder { x = 0, y = 0, zMin = 1.52, radius = 0.32, height = 0.24, bore = 0 } ]
-                        , Cylinder { x = 0, y = 0, zMin = 1.32, radius = 0.28, height = 0.62, bore = 0 }
+                        [ spokedWheelSolid 40 1.95 1.52 0.62 5 1.56 0.16
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.32, radius = 0.28, height = 0.62, bore = 0 })
                         ]
                 }
     in
@@ -598,10 +759,8 @@ fourthWheelPart =
     let
         body =
             Fuse
-                [ Cut
-                    (Prism { outline = Cycloid.cadOutline 48 8 2.45, holes = [], zMin = 1.76, height = 0.16 })
-                    [ Cylinder { x = 0, y = 0, zMin = 1.72, radius = 0.34, height = 0.24, bore = 0 } ]
-                , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.08, radius = 0.16, height = 1.88, bore = 0 })
+                [ spokedWheelSolid 48 2.45 1.94 0.68 5 1.76 0.16
+                , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 0.08, radius = 0.18, height = 1.88, bore = 0 })
                 ]
     in
     { id = "a710-fourth"
@@ -632,10 +791,8 @@ thirdWheelPart =
                 , rz = 0
                 , solid =
                     Fuse
-                        [ Cut
-                            (Prism { outline = Cycloid.cadOutline 40 8 1.9, holes = [], zMin = 1.56, height = 0.16 })
-                            [ Cylinder { x = 0, y = 0, zMin = 1.52, radius = 0.32, height = 0.24, bore = 0 } ]
-                        , Cylinder { x = 0, y = 0, zMin = 1.32, radius = 0.28, height = 0.62, bore = 0 }
+                        [ spokedWheelSolid 40 1.9 1.48 0.6 5 1.56 0.16
+                        , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.32, radius = 0.28, height = 0.62, bore = 0 })
                         ]
                 }
     in
@@ -665,43 +822,23 @@ trainBridgePart =
         ( tx, ty ) =
             thirdXY
 
+        -- Curved horological 9-jewel train wheel bridge (701-C30)
         bridge =
-            Prism
-                { outline =
-                    [ ( -4.8, 0.4 )
-                    , ( 1.4, -1.6 )
-                    , ( 6.2, 2.2 )
-                    , ( 5.8, 5.8 )
-                    , ( 1.6, 5.2 )
-                    , ( -4.2, 4.4 )
-                    ]
-                , holes = []
-                , zMin = 2.02
-                , height = 0.22
-                }
-
-        jewel ( x, y ) =
-            Paint 0x00C81E68 (Cylinder { x = x, y = y, zMin = 2.03, radius = 0.46, height = 0.2, bore = 0.16 })
+            Fuse
+                [ Prism { outline = capsuleOutline ( tx - 1.0, ty + 1.0 ) ( rx + 0.4, ry + 0.2 ) 1.55, holes = [], zMin = 2.02, height = 0.22 }
+                , Prism { outline = capsuleOutline ( tx, ty ) ( 0.0, 0.0 ) 1.35, holes = [], zMin = 2.02, height = 0.22 }
+                , Prism { outline = capsuleOutline ( 0.0, 0.0 ) ( 4.6, 2.6 ) 1.25, holes = [], zMin = 2.02, height = 0.22 }
+                , Prism { outline = capsuleOutline ( rx, ry ) ( 4.9, 2.8 ) 1.15, holes = [], zMin = 2.02, height = 0.22 }
+                , Cylinder { x = 0, y = 0, zMin = 2.02, radius = 1.45, height = 0.22, bore = 0 }
+                ]
 
         fourthStrap =
             Paint 0x00C6CCD6
-                (Prism
-                    { outline = [ ( -1.8, -0.5 ), ( 1.6, -0.5 ), ( 1.6, 0.5 ), ( -1.8, 0.5 ) ]
-                    , holes = []
-                    , zMin = 2.24
-                    , height = 0.08
-                    }
-                )
+                (Prism { outline = capsuleOutline ( -1.5, 0.0 ) ( 1.4, 0.0 ) 0.48, holes = [], zMin = 2.24, height = 0.08 })
 
         minusLead =
             Paint 0x00D8BD74
-                (Prism
-                    { outline = [ ( -5.8, -2.4 ), ( -2.6, -2.4 ), ( -2.6, -1.2 ), ( -5.8, -1.2 ) ]
-                    , holes = []
-                    , zMin = 2.04
-                    , height = 0.1
-                    }
-                )
+                (Prism { outline = capsuleOutline ( -5.4, -1.8 ) ( -2.8, -1.7 ) 0.55, holes = [], zMin = 2.04, height = 0.1 })
     in
     { id = "a710-train-bridge"
     , reference = "701-C30 / 903-183 / 903-184 / 922-171"
@@ -711,10 +848,10 @@ trainBridgePart =
     , solid =
         Fuse
             [ bridge
-            , jewel ( rx, ry )
-            , jewel ( fx, fy )
-            , jewel ( tx, ty )
-            , jewel ( 0, 0 )
+            , rubyJewel ( rx, ry ) 2.03 0.42 0.2
+            , rubyJewel ( fx, fy ) 2.03 0.42 0.2
+            , rubyJewel ( tx, ty ) 2.03 0.42 0.2
+            , rubyJewel ( 0, 0 ) 2.03 0.42 0.2
             , fourthStrap
             , minusLead
             , screwSolid ( 4.9, 2.8 ) 2.24 0.48 0.09
@@ -732,38 +869,22 @@ stemClutchPart : Part
 stemClutchPart =
     let
         stem =
-            Transform
-                { x = 5.4
-                , y = 0
-                , z = 0
-                , rz = 0
-                , solid =
-                    Prism
-                        { outline = [ ( 0, -0.35 ), ( 9.2, -0.35 ), ( 9.2, 0.35 ), ( 0, 0.35 ) ]
-                        , holes = []
-                        , zMin = 0.84
-                        , height = 0.38
-                        }
-                }
+            Prism { outline = roundedRectOutline 5.3 -0.28 13.5 0.28 0.18, holes = [], zMin = 0.86, height = 0.34 }
 
         crownHead =
-            Paint 0x00D2D6DE
-                (Prism
-                    { outline = [ ( 13.4, -1.55 ), ( 14.8, -1.55 ), ( 14.8, 1.55 ), ( 13.4, 1.55 ) ]
-                    , holes = []
-                    , zMin = 0.42
-                    , height = 1.24
-                    }
+            Paint 0x00D8DDE5
+                (Fuse
+                    [ Prism { outline = roundedRectOutline 13.4 -1.58 14.85 1.58 0.42, holes = [], zMin = 0.42, height = 1.24 }
+                    , Prism { outline = roundedRectOutline 13.0 -0.72 13.5 0.72 0.18, holes = [], zMin = 0.68, height = 0.68 }
+                    ]
                 )
 
         clutch =
             Paint 0x00A8B0BC
-                (Prism
-                    { outline = [ ( 6.8, -0.92 ), ( 8.4, -0.92 ), ( 8.4, 0.92 ), ( 6.8, 0.92 ) ]
-                    , holes = []
-                    , zMin = 0.78
-                    , height = 0.5
-                    }
+                (Fuse
+                    [ Prism { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22, holes = [], zMin = 0.78, height = 0.5 }
+                    , Prism { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12, holes = [], zMin = 0.74, height = 0.58 }
+                    ]
                 )
     in
     { id = "a710-stem-clutch"
@@ -784,20 +905,16 @@ keylessLeversPart : Part
 keylessLeversPart =
     let
         settingLever =
-            Prism
-                { outline = [ ( 7.2, -1.4 ), ( 10.6, -1.4 ), ( 10.6, -0.3 ), ( 7.2, -0.3 ) ]
-                , holes = []
-                , zMin = 1.28
-                , height = 0.16
-                }
+            Fuse
+                [ Prism { outline = capsuleOutline ( 7.2, -0.85 ) ( 10.3, -0.8 ) 0.44, holes = [], zMin = 1.28, height = 0.16 }
+                , Cylinder { x = 8.9, y = -1.25, zMin = 1.28, radius = 0.58, height = 0.16, bore = 0.22 }
+                ]
 
         yoke =
-            Prism
-                { outline = [ ( 5.4, -3.4 ), ( 8.6, -3.4 ), ( 8.6, -2.0 ), ( 5.4, -2.0 ) ]
-                , holes = []
-                , zMin = 1.28
-                , height = 0.16
-                }
+            Fuse
+                [ Prism { outline = capsuleOutline ( 5.6, -2.5 ) ( 8.3, -2.95 ) 0.4, holes = [], zMin = 1.28, height = 0.16 }
+                , Prism { outline = capsuleOutline ( 5.6, -2.5 ) ( 7.3, -1.2 ) 0.26, holes = [], zMin = 1.28, height = 0.16 }
+                ]
     in
     { id = "a710-keyless-levers"
     , reference = "067-193 / 071-134"
@@ -817,20 +934,10 @@ keylessSpringsPart : Part
 keylessSpringsPart =
     let
         spring =
-            Prism
-                { outline = [ ( 5.6, -3.6 ), ( 10.4, -3.6 ), ( 10.4, -1.2 ), ( 5.6, -1.2 ) ]
-                , holes = []
-                , zMin = 1.48
-                , height = 0.12
-                }
+            Prism { outline = capsuleOutline ( 6.1, -2.9 ) ( 9.8, -1.8 ) 0.82, holes = [], zMin = 1.48, height = 0.12 }
 
         guard =
-            Prism
-                { outline = [ ( 6.5, 0.8 ), ( 9.0, 0.8 ), ( 9.0, 1.9 ), ( 6.5, 1.9 ) ]
-                , holes = []
-                , zMin = 1.48
-                , height = 0.12
-                }
+            Prism { outline = capsuleOutline ( 6.8, 1.35 ) ( 8.8, 1.35 ) 0.48, holes = [], zMin = 1.48, height = 0.12 }
     in
     { id = "a710-keyless-springs"
     , reference = "077-133 / 922-171 / 212-231 / 212-229"
@@ -872,44 +979,95 @@ circuitUnitPart =
         ( bx, by ) =
             battXY
 
-        pcb =
+        -- Contoured Eco-Drive 279-B14 crescent PCB wrapping around MT920 cell pocket & central train
+        pcbSubstrate =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 2.78, radius = 11.45, height = 0.22, bore = 1.4 })
-                [ Cylinder { x = bx, y = by, zMin = 2.72, radius = 5.15, height = 0.34, bore = 0 } ]
+                (Fuse
+                    [ Prism
+                        { outline = ringOutline 3.2 11.3 (degrees -95) (degrees 165) 72
+                        , holes = []
+                        , zMin = 2.78
+                        , height = 0.13
+                        }
+                    , Prism
+                        { outline = capsuleOutline ( -4.2, 5.4 ) ( 4.2, 4.6 ) 2.4
+                        , holes = []
+                        , zMin = 2.78
+                        , height = 0.13
+                        }
+                    ]
+                )
+                [ Cylinder { x = bx, y = by, zMin = 2.72, radius = 5.2, height = 0.3, bore = 0 }
+                , Cylinder { x = 0.0, y = 0.0, zMin = 2.72, radius = 3.2, height = 0.3, bore = 0 }
+                ]
 
+        traces =
+            [ traceSegment ( 0.4, 5.6 ) ( 6.8, -4.4 ) 0.22 2.91 0.022
+            , traceSegment ( 0.0, 5.2 ) ( 3.8, -6.8 ) 0.2 2.91 0.022
+            , traceSegment ( -1.4, 6.2 ) ( -6.8, 4.8 ) 0.22 2.91 0.022
+            , traceSegment ( 1.8, 6.4 ) ( 4.8, 7.6 ) 0.2 2.91 0.022
+            , traceSegment ( 3.8, -6.8 ) ( 6.8, -4.4 ) 0.18 2.91 0.022
+            , traceSegment ( -3.2, 4.6 ) ( -4.8, 0.8 ) 0.18 2.91 0.022
+            ]
+
+        -- Tubular metallic 32,768 Hz tuning-fork quartz crystal can + twin silver lead legs
         crystalCan =
-            Paint 0x00D8DDE5
-                (Prism
-                    { outline = [ ( 5.8, -5.8 ), ( 8.4, -5.8 ), ( 8.4, -4.4 ), ( 5.8, -4.4 ) ]
-                    , holes = []
-                    , zMin = 2.78
-                    , height = 0.24
-                    }
-                )
+            Transform
+                { x = 6.9
+                , y = -4.6
+                , z = 0
+                , rz = degrees -58
+                , solid =
+                    Fuse
+                        [ Paint 0x00D8DDE5
+                            (Prism { outline = capsuleOutline ( -1.55, 0.0 ) ( 1.55, 0.0 ) 0.72, holes = [], zMin = 2.91, height = 0.11 })
+                        , Paint 0x009AA4B2
+                            (Prism { outline = roundedRectOutline -1.9 -0.45 -1.45 0.45 0.1, holes = [], zMin = 2.91, height = 0.09 })
+                        , Paint 0x00D8DDE5 (Prism { outline = capsuleOutline ( -1.8, 0.24 ) ( -2.55, 0.3 ) 0.09, holes = [], zMin = 2.91, height = 0.04 })
+                        , Paint 0x00D8DDE5 (Prism { outline = capsuleOutline ( -1.8, -0.24 ) ( -2.55, -0.3 ) 0.09, holes = [], zMin = 2.91, height = 0.04 })
+                        ]
+                }
 
+        -- Matte-black chamfered Eco-Drive CMOS IC package with gull-wing pads
         icBlock =
-            Paint 0x001E222A
-                (Prism
-                    { outline = [ ( -1.8, 5.2 ), ( 2.2, 5.2 ), ( 2.2, 7.8 ), ( -1.8, 7.8 ) ]
-                    , holes = []
-                    , zMin = 2.78
-                    , height = 0.24
-                    }
-                )
+            Fuse
+                [ Paint 0x001A1E26
+                    (Prism { outline = roundedRectOutline -1.9 5.0 2.1 7.6 0.32, holes = [], zMin = 2.91, height = 0.11 })
+                , Paint 0x00D8DDE5 (Cylinder { x = -1.3, y = 7.05, zMin = 3.0, radius = 0.2, height = 0.02, bore = 0 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.5 7.55 -1.15 7.88 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -0.65 7.55 -0.3 7.88 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 0.2 7.55 0.55 7.88 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 1.05 7.55 1.4 7.88 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.5 4.72 -1.15 5.05 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -0.65 4.72 -0.3 5.05 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 0.2 4.72 0.55 5.05 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 1.05 4.72 1.4 5.05 0.05, holes = [], zMin = 2.91, height = 0.04 })
+                ]
 
-        acPad =
-            Paint 0x00F0C24B
-                (Cylinder { x = 3.8, y = -6.8, zMin = 2.8, radius = 0.65, height = 0.22, bore = 0 })
+        caps =
+            [ smdCapacitor ( 6.4, 2.2 ) (degrees 20) 2.91 0.09
+            , smdCapacitor ( -5.2, 6.2 ) (degrees -30) 2.91 0.09
+            ]
+
+        -- Drilled ENIG gold AC All-Reset pad, solar cell contacts, coil & battery pads
+        pads =
+            [ enigPad ( 3.8, -6.8 ) 0.7 0.24 2.91 0.04
+            , enigPad ( -6.8, 4.8 ) 0.58 0.2 2.91 0.04
+            , enigPad ( -4.8, 0.8 ) 0.62 0.22 2.91 0.04
+            , enigPad ( 4.8, 7.6 ) 0.54 0.18 2.91 0.04
+            , enigPad ( 6.0, 6.8 ) 0.54 0.18 2.91 0.04
+            , enigPad ( 8.4, -0.4 ) 0.54 0.18 2.91 0.04
+            ]
     in
     { id = "a710-circuit-unit"
     , reference = "279-B14"
     , name = "Unit of electronic circuit (PCB, 32 kHz crystal & IC)"
     , catalogueStep = 28
     , material = Rubber
-    , solid = Fuse [ pcb, crystalCan, icBlock, acPad ]
+    , solid = Fuse ([ pcbSubstrate, crystalCan, icBlock ] ++ traces ++ caps ++ pads)
     , datums = [ Plane "a710-pcb-top" 3.02 ]
     , dimensions = [ ( "Quartz frequency", Documented 32768.0 (PublishedSpec "32,768 Hz crystal oscillator + Eco-Drive charge controller") ) ]
-    , color = 0x001D6B4A
+    , color = 0x00165B3E
     , pivotX = 0
     , pivotY = 0
     }
@@ -923,8 +1081,13 @@ circuitSupporterPart =
 
         plate =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 3.08, radius = 11.2, height = 0.2, bore = 1.5 })
-                [ Cylinder { x = bx, y = by, zMin = 3.02, radius = 5.15, height = 0.34, bore = 0 } ]
+                (Cylinder { x = 0, y = 0, zMin = 3.08, radius = 11.2, height = 0.2, bore = 2.6 })
+                [ Cylinder { x = bx, y = by, zMin = 3.02, radius = 5.2, height = 0.34, bore = 0 }
+                , -- AC pad & IC / crystal inspection cutouts
+                  Cylinder { x = 3.8, y = -6.8, zMin = 3.02, radius = 1.05, height = 0.34, bore = 0 }
+                , Cylinder { x = 0.1, y = 6.3, zMin = 3.02, radius = 2.1, height = 0.34, bore = 0 }
+                , Cylinder { x = 6.9, y = -4.6, zMin = 3.02, radius = 1.75, height = 0.34, bore = 0 }
+                ]
 
         s1 =
             polar 9.4 (degrees 20)
@@ -974,17 +1137,14 @@ batteryPart =
                 (Cylinder { x = bx, y = by, zMin = 1.3, radius = 4.9, height = 0.06, bore = 0 })
 
         cell =
-            Cylinder { x = bx, y = by, zMin = 1.4, radius = 4.75, height = 1.9, bore = 0 }
+            Fuse
+                [ Cylinder { x = bx, y = by, zMin = 1.4, radius = 4.75, height = 1.72, bore = 0 }
+                , Cylinder { x = bx, y = by, zMin = 3.1, radius = 4.4, height = 0.2, bore = 0 }
+                ]
 
         plusTab =
             Paint 0x00E2C16B
-                (Prism
-                    { outline = [ ( bx - 1.2, by + 4.4 ), ( bx + 1.2, by + 4.4 ), ( bx + 1.2, by + 5.5 ), ( bx - 1.2, by + 5.5 ) ]
-                    , holes = []
-                    , zMin = 3.16
-                    , height = 0.14
-                    }
-                )
+                (Prism { outline = capsuleOutline ( bx, by + 4.3 ) ( bx, by + 5.15 ) 0.85, holes = [], zMin = 3.16, height = 0.14 })
     in
     { id = "a710-battery"
     , reference = "295-40 (295-56) / 233-479"

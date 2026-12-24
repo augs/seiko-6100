@@ -76,13 +76,43 @@ minXY =
 
 
 -- =============================================================================
--- OPEN CASCADE 3D BLOCK CAD (SEIKO 8F56A PERPETUAL CALENDAR GMT · 27 PARTS)
+-- OPEN CASCADE 3D SCULPTED CAD (SEIKO 8F56A PERPETUAL CALENDAR GMT · 27 PARTS)
 -- =============================================================================
 
 
 gearSolid : Int -> Float -> Float -> Float -> Solid
 gearSolid teeth pitchR zMin h =
     Prism { outline = Cycloid.cadOutline teeth 10 pitchR, holes = [], zMin = zMin, height = h }
+
+
+spokedWheelSolid : Int -> Float -> Float -> Float -> Int -> Float -> Float -> Solid
+spokedWheelSolid teeth pitchR rimInnerR hubR spokes zMin h =
+    let
+        stepAngle =
+            tau / toFloat spokes
+
+        halfGap =
+            stepAngle * 0.34
+
+        windowAt i =
+            let
+                a0 =
+                    toFloat i * stepAngle - halfGap
+
+                a1 =
+                    toFloat i * stepAngle + halfGap
+            in
+            ringOutline hubR rimInnerR a0 a1 10
+
+        windows =
+            List.map windowAt (List.range 0 (spokes - 1))
+    in
+    Prism
+        { outline = Cycloid.cadOutline teeth 10 pitchR
+        , holes = windows
+        , zMin = zMin
+        , height = h
+        }
 
 
 ringOutline : Float -> Float -> Float -> Float -> Int -> List Point
@@ -97,10 +127,95 @@ ringOutline rInner rOuter aStart aEnd steps =
     outer ++ inner
 
 
+roundedRectOutline : Float -> Float -> Float -> Float -> Float -> List Point
+roundedRectOutline x0 y0 x1 y1 rRaw =
+    let
+        r =
+            min rRaw (min ((x1 - x0) * 0.45) ((y1 - y0) * 0.45))
+
+        corner cx cy a0 a1 =
+            arc r a0 a1 6 |> List.map (\( x, y ) -> ( cx + x, cy + y ))
+    in
+    corner (x1 - r) (y0 + r) (-pi / 2) 0
+        ++ corner (x1 - r) (y1 - r) 0 (pi / 2)
+        ++ corner (x0 + r) (y1 - r) (pi / 2) pi
+        ++ corner (x0 + r) (y0 + r) pi (1.5 * pi)
+
+
+capsuleOutline : Point -> Point -> Float -> List Point
+capsuleOutline ( x0, y0 ) ( x1, y1 ) r =
+    let
+        ang =
+            atan2 (y1 - y0) (x1 - x0)
+
+        end1 =
+            arc r (ang - pi / 2) (ang + pi / 2) 10 |> List.map (\( x, y ) -> ( x1 + x, y1 + y ))
+
+        end0 =
+            arc r (ang + pi / 2) (ang + 1.5 * pi) 10 |> List.map (\( x, y ) -> ( x0 + x, y0 + y ))
+    in
+    end1 ++ end0
+
+
+traceSegment : Point -> Point -> Float -> Float -> Float -> Solid
+traceSegment p0 p1 halfW zMin h =
+    Paint 0x002C8C5E
+        (Prism
+            { outline = capsuleOutline p0 p1 halfW
+            , holes = []
+            , zMin = zMin
+            , height = h
+            }
+        )
+
+
+enigPad : Point -> Float -> Float -> Float -> Float -> Solid
+enigPad ( x, y ) outerR boreR zMin h =
+    Paint 0x00F0C24B
+        (Cylinder { x = x, y = y, zMin = zMin, radius = outerR, height = h, bore = boreR })
+
+
+smdCapacitor : Point -> Float -> Float -> Float -> Solid
+smdCapacitor ( x, y ) rz zMin h =
+    Transform
+        { x = x
+        , y = y
+        , z = 0
+        , rz = rz
+        , solid =
+            Fuse
+                [ Paint 0x009C7648
+                    (Prism
+                        { outline = roundedRectOutline -0.45 -0.28 0.45 0.28 0.06
+                        , holes = []
+                        , zMin = zMin
+                        , height = h
+                        }
+                    )
+                , Paint 0x00D8DDE5
+                    (Prism
+                        { outline = roundedRectOutline -0.64 -0.3 -0.4 0.3 0.05
+                        , holes = []
+                        , zMin = zMin
+                        , height = h + 0.01
+                        }
+                    )
+                , Paint 0x00D8DDE5
+                    (Prism
+                        { outline = roundedRectOutline 0.4 -0.3 0.64 0.3 0.05
+                        , holes = []
+                        , zMin = zMin
+                        , height = h + 0.01
+                        }
+                    )
+                ]
+        }
+
+
 screwSolid : Point -> Float -> Float -> Float -> Solid
 screwSolid ( x, y ) zMin headR h =
     Fuse
-        [ Cylinder { x = x, y = y, zMin = zMin - 0.04, radius = headR * 0.52, height = 0.08, bore = 0 }
+        [ Cylinder { x = x, y = y, zMin = zMin - 0.04, radius = headR * 0.48, height = 0.08, bore = 0 }
         , Cut
             (Cylinder { x = x, y = y, zMin = zMin, radius = headR, height = h, bore = 0 })
             [ Transform
@@ -111,17 +226,25 @@ screwSolid ( x, y ) zMin headR h =
                 , solid =
                     Prism
                         { outline =
-                            [ ( -headR * 1.1, -0.06 )
-                            , ( headR * 1.1, -0.06 )
-                            , ( headR * 1.1, 0.06 )
-                            , ( -headR * 1.1, 0.06 )
+                            [ ( -headR * 1.05, -0.045 )
+                            , ( headR * 1.05, -0.045 )
+                            , ( headR * 1.05, 0.045 )
+                            , ( -headR * 1.05, 0.045 )
                             ]
                         , holes = []
-                        , zMin = zMin + h * 0.52
-                        , height = h * 0.6
+                        , zMin = zMin + h * 0.56
+                        , height = h * 0.52
                         }
                 }
             ]
+        ]
+
+
+rubyJewel : Point -> Float -> Float -> Float -> Solid
+rubyJewel ( x, y ) zMin outerR h =
+    Fuse
+        [ Paint 0x00D8BD74 (Cylinder { x = x, y = y, zMin = zMin, radius = outerR * 1.28, height = h * 0.85, bore = outerR * 0.96 })
+        , Paint 0x00E84B8A (Cylinder { x = x, y = y, zMin = zMin + 0.01, radius = outerR, height = h, bore = outerR * 0.32 })
         ]
 
 
@@ -134,32 +257,60 @@ platePart =
         ( rx, ry ) =
             rotorXY
 
-        base =
+        ( fx, fy ) =
+            fifthXY
+
+        ( tx, ty ) =
+            thirdXY
+
+        ( cx, cy ) =
+            coilXY
+
+        chassis =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 0.78, radius = 12.8, height = 0.88, bore = 1.0 })
-                [ Cylinder { x = ux, y = uy, zMin = 1.18, radius = 2.6, height = 0.54, bore = 0 }
-                , Cylinder { x = rx, y = ry, zMin = 1.24, radius = 1.55, height = 0.46, bore = 0 }
-                , Transform
-                    { x = 8.4
-                    , y = 0
-                    , z = 0
-                    , rz = 0
-                    , solid =
-                        Prism
-                            { outline = [ ( -3.5, -0.88 ), ( 4.6, -0.88 ), ( 4.6, 0.88 ), ( -3.5, 0.88 ) ]
-                            , holes = []
-                            , zMin = 1.02
-                            , height = 0.68
-                            }
+                (Fuse
+                    [ Cylinder { x = 0, y = 0, zMin = 0.78, radius = 12.8, height = 0.36, bore = 1.05 }
+                    , Cylinder { x = 0, y = 0, zMin = 1.08, radius = 12.35, height = 0.58, bore = 1.05 }
+                    ]
+                )
+                [ -- Milled circular pockets for ultrasonic motor, step rotor, fifth, third, center & coil
+                  Cylinder { x = ux, y = uy, zMin = 1.18, radius = 2.65, height = 0.54, bore = 0 }
+                , Cylinder { x = rx, y = ry, zMin = 1.24, radius = 1.62, height = 0.46, bore = 0 }
+                , Cylinder { x = fx, y = fy, zMin = 1.38, radius = 2.15, height = 0.32, bore = 0 }
+                , Cylinder { x = tx, y = ty, zMin = 1.38, radius = 2.35, height = 0.32, bore = 0 }
+                , Cylinder { x = 0, y = 0, zMin = 1.34, radius = 3.55, height = 0.36, bore = 0 }
+                , Prism
+                    { outline = roundedRectOutline (cx - 4.4) (cy - 1.5) (cx + 4.4) (cy + 1.5) 0.7
+                    , holes = []
+                    , zMin = 1.38
+                    , height = 0.32
                     }
+                , -- Setting stem channel at 3 o'clock
+                  Prism
+                    { outline = roundedRectOutline 5.0 -0.95 13.0 0.95 0.35
+                    , holes = []
+                    , zMin = 1.0
+                    , height = 0.7
+                    }
+                , -- Dial-side calendar & GMT relief pocket
+                  Cylinder { x = 0, y = 0, zMin = 0.74, radius = 9.2, height = 0.16, bore = 2.1 }
                 ]
+
+        pins =
+            [ Paint 0x00D8BD74 (Cylinder { x = -6.8, y = -7.8, zMin = 1.56, radius = 0.34, height = 0.24, bore = 0 })
+            , Paint 0x00D8BD74 (Cylinder { x = 7.6, y = -6.6, zMin = 1.56, radius = 0.34, height = 0.24, bore = 0 })
+            , Paint 0x00D8BD74 (Cylinder { x = -8.4, y = 6.2, zMin = 1.56, radius = 0.34, height = 0.24, bore = 0 })
+            , rubyJewel rotorXY 1.18 0.38 0.14
+            , rubyJewel fifthXY 1.3 0.36 0.14
+            , rubyJewel thirdXY 1.3 0.36 0.14
+            ]
     in
     { id = "s8f56-plate"
     , reference = "0100 138"
     , name = "Main plate (8F56A)"
     , catalogueStep = 0
     , material = NickelSilver
-    , solid = base
+    , solid = Fuse (chassis :: pins)
     , datums = [ Plane "s8f56-plate-top" 1.66 ]
     , dimensions =
         [ ( "Outside diameter", Documented 26.4 (ServiceManual 1 "Ø26.4 × 25.6 mm outside, 24.8 mm casing Ø") )
@@ -198,7 +349,10 @@ dialHoldingRingPart : Part
 dialHoldingRingPart =
     let
         ring =
-            Cylinder { x = 0, y = 0, zMin = -0.26, radius = 12.6, height = 0.14, bore = 11.4 }
+            Fuse
+                [ Cylinder { x = 0, y = 0, zMin = -0.26, radius = 12.6, height = 0.14, bore = 11.45 }
+                , Cylinder { x = 0, y = 0, zMin = -0.2, radius = 12.6, height = 0.08, bore = 12.1 }
+                ]
     in
     { id = "s8f56-dial-ring"
     , reference = "0884 166"
@@ -218,17 +372,23 @@ dateGuardPart : Part
 dateGuardPart =
     let
         body =
-            Prism
-                { outline = ringOutline 6.4 11.2 (degrees -40) (degrees 200) 56
-                , holes = []
-                , zMin = -0.06
-                , height = 0.08
-                }
+            Cut
+                (Prism
+                    { outline = ringOutline 6.4 11.2 (degrees -40) (degrees 200) 64
+                    , holes = []
+                    , zMin = -0.06
+                    , height = 0.08
+                    }
+                )
+                [ -- Guide pin locating holes A & B
+                  Cylinder { x = 8.8, y = -2.2, zMin = -0.1, radius = 0.42, height = 0.16, bore = 0 }
+                , Cylinder { x = -8.6, y = 2.6, zMin = -0.1, radius = 0.42, height = 0.16, bore = 0 }
+                ]
 
         -- Three screwless bayonet locking protrusions (C, D, E) per Tech Guide p.18-19
         tabD =
             Prism
-                { outline = ringOutline 10.9 12.2 (degrees 75) (degrees 105) 10
+                { outline = ringOutline 10.9 12.25 (degrees 76) (degrees 104) 12
                 , holes = []
                 , zMin = -0.06
                 , height = 0.08
@@ -236,7 +396,7 @@ dateGuardPart =
 
         tabC =
             Prism
-                { outline = ringOutline 10.9 12.2 (degrees -30) (degrees -8) 10
+                { outline = ringOutline 10.9 12.25 (degrees -30) (degrees -10) 10
                 , holes = []
                 , zMin = -0.06
                 , height = 0.08
@@ -244,7 +404,7 @@ dateGuardPart =
 
         tabE =
             Prism
-                { outline = ringOutline 10.9 12.2 (degrees 172) (degrees 194) 10
+                { outline = ringOutline 10.9 12.25 (degrees 172) (degrees 192) 10
                 , holes = []
                 , zMin = -0.06
                 , height = 0.08
@@ -270,7 +430,7 @@ gmtClutchPart =
         wheel =
             Fuse
                 [ Cut
-                    (gearSolid 36 2.75 -0.14 0.14)
+                    (spokedWheelSolid 36 2.75 2.15 1.35 4 -0.14 0.14)
                     [ Cylinder { x = 0, y = 0, zMin = -0.18, radius = 1.05, height = 0.24, bore = 0 } ]
                 , Paint 0x00D8BD74
                     (Cylinder { x = 0, y = 0, zMin = -0.22, radius = 1.45, height = 0.06, bore = 1.05 })
@@ -294,7 +454,10 @@ dateDialPart : Part
 dateDialPart =
     let
         ring =
-            Cylinder { x = 0, y = 0, zMin = 0.08, radius = 12.05, height = 0.14, bore = 8.6 }
+            Fuse
+                [ Cylinder { x = 0, y = 0, zMin = 0.08, radius = 12.05, height = 0.14, bore = 8.9 }
+                , Cylinder { x = 0, y = 0, zMin = 0.1, radius = 8.95, height = 0.1, bore = 8.55 }
+                ]
     in
     { id = "s8f56-date-dial"
     , reference = "0878 356"
@@ -316,9 +479,9 @@ hourWheelPart =
         gear =
             Fuse
                 [ Cut
-                    (gearSolid 36 2.9 0.06 0.14)
+                    (spokedWheelSolid 36 2.9 2.3 1.42 5 0.06 0.14)
                     [ Cylinder { x = 0, y = 0, zMin = 0.02, radius = 0.9, height = 0.24, bore = 0 } ]
-                , Cylinder { x = 0, y = 0, zMin = -0.02, radius = 1.15, height = 0.28, bore = 0.9 }
+                , Cylinder { x = 0, y = 0, zMin = -0.02, radius = 1.18, height = 0.28, bore = 0.9 }
                 ]
     in
     { id = "s8f56-hour-wheel"
@@ -344,7 +507,11 @@ gmtInterPart =
                 , y = -3.0
                 , z = 0
                 , rz = 0
-                , solid = gearSolid 22 1.85 0.14 0.14
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 22 1.85 1.38 0.65 4 0.14 0.14
+                        , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.1, radius = 0.42, height = 0.22, bore = 0.18 })
+                        ]
                 }
 
         corr3 =
@@ -353,7 +520,11 @@ gmtInterPart =
                 , y = 1.8
                 , z = 0
                 , rz = 0
-                , solid = gearSolid 20 1.65 0.14 0.14
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 20 1.65 1.2 0.58 4 0.14 0.14
+                        , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.1, radius = 0.38, height = 0.22, bore = 0.18 })
+                        ]
                 }
     in
     { id = "s8f56-gmt-inter"
@@ -375,7 +546,15 @@ dateJumperPart =
     let
         jumper =
             Prism
-                { outline = ringOutline 7.2 8.35 (degrees 10) (degrees 165) 36
+                { outline = ringOutline 7.35 8.25 (degrees 12) (degrees 164) 44
+                , holes = []
+                , zMin = 0.24
+                , height = 0.09
+                }
+
+        beak =
+            Prism
+                { outline = capsuleOutline ( 0.0, 8.0 ) ( 0.4, 8.7 ) 0.32
                 , holes = []
                 , zMin = 0.24
                 , height = 0.09
@@ -401,6 +580,7 @@ dateJumperPart =
     , solid =
         Fuse
             [ jumper
+            , beak
             , screwSolid s1 0.24 0.42 0.08
             , screwSolid s2 0.24 0.42 0.08
             , screwSolid s3 0.24 0.42 0.08
@@ -422,8 +602,11 @@ calendarPlatePart =
 
         plate =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 0.36, radius = 9.4, height = 0.14, bore = 1.6 })
-                [ Cylinder { x = ux, y = uy, zMin = 0.32, radius = 2.55, height = 0.22, bore = 0 } ]
+                (Cylinder { x = 0, y = 0, zMin = 0.36, radius = 9.3, height = 0.14, bore = 1.65 })
+                [ Cylinder { x = ux, y = uy, zMin = 0.32, radius = 2.6, height = 0.22, bore = 0 }
+                , Cylinder { x = -3.8, y = -4.2, zMin = 0.32, radius = 1.9, height = 0.22, bore = 0 }
+                , Cylinder { x = 4.6, y = -4.4, zMin = 0.32, radius = 1.5, height = 0.22, bore = 0 }
+                ]
     in
     { id = "s8f56-cal-plate"
     , reference = "0195 014"
@@ -448,7 +631,11 @@ hourCorrectorsPart =
                 , y = 1.2
                 , z = 0
                 , rz = 0
-                , solid = gearSolid 18 1.5 0.54 0.16
+                , solid =
+                    Fuse
+                        [ gearSolid 18 1.5 0.54 0.16
+                        , Paint 0x00C8CED8 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.42, height = 0.2, bore = 0.18 })
+                        ]
                 }
 
         corr2 =
@@ -459,7 +646,7 @@ hourCorrectorsPart =
                 , rz = 0
                 , solid =
                     Fuse
-                        [ gearSolid 22 1.8 0.54 0.14
+                        [ spokedWheelSolid 22 1.8 1.32 0.72 4 0.54 0.14
                         , Paint 0x009AA4B2 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.72, height = 0.18, bore = 0.35 })
                         ]
                 }
@@ -470,7 +657,11 @@ hourCorrectorsPart =
                 , y = -0.2
                 , z = 0
                 , rz = 0
-                , solid = gearSolid 24 2.0 0.54 0.16
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 24 2.0 1.5 0.65 4 0.54 0.16
+                        , Paint 0x00F2F4F8 (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.48, height = 0.2, bore = 0.2 })
+                        ]
                 }
     in
     { id = "s8f56-hour-correctors"
@@ -493,9 +684,14 @@ ultrasonicRotorPart =
         ( ux, uy ) =
             ultraXY
 
+        -- Stepped beveled ceramic-coated rotor ring per Tech Guide p.20
         frictionRing =
             Paint 0x004A5568
-                (Cylinder { x = ux, y = uy, zMin = 0.56, radius = 2.45, height = 0.14, bore = 0.9 })
+                (Fuse
+                    [ Cylinder { x = ux, y = uy, zMin = 0.56, radius = 2.48, height = 0.1, bore = 1.0 }
+                    , Cylinder { x = ux, y = uy, zMin = 0.64, radius = 2.15, height = 0.08, bore = 1.0 }
+                    ]
+                )
 
         plasticPinion =
             Paint 0x00F2F4F8
@@ -504,7 +700,11 @@ ultrasonicRotorPart =
                     , y = uy
                     , z = 0
                     , rz = 0
-                    , solid = gearSolid 10 0.92 0.42 0.32
+                    , solid =
+                        Fuse
+                            [ gearSolid 10 0.92 0.42 0.3
+                            , Cylinder { x = 0, y = 0, zMin = 0.42, radius = 0.56, height = 0.32, bore = 0.26 }
+                            ]
                     }
                 )
     in
@@ -537,17 +737,25 @@ gmtAndDateDrvPart =
                 , y = gy
                 , z = 0
                 , rz = 0
-                , solid = gearSolid 30 2.55 0.54 0.18
+                , solid =
+                    Fuse
+                        [ spokedWheelSolid 30 2.55 2.0 0.82 5 0.54 0.16
+                        , Paint 0x00F0C24B (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.62, height = 0.2, bore = 0.25 })
+                        ]
                 }
 
         dateDrv =
-            Paint 0x00E8ECEF
+            Paint 0x00F2F4F8
                 (Transform
                     { x = dx
                     , y = dy
                     , z = 0
                     , rz = 0
-                    , solid = gearSolid 28 2.45 0.54 0.18
+                    , solid =
+                        Fuse
+                            [ spokedWheelSolid 28 2.45 1.9 0.8 4 0.54 0.16
+                            , Paint 0x00F0C24B (Cylinder { x = 0, y = 0, zMin = 0.52, radius = 0.65, height = 0.2, bore = 0.25 })
+                            ]
                     }
                 )
     in
@@ -571,23 +779,36 @@ ultrasonicStatorPart =
         ( ux, uy ) =
             ultraXY
 
+        -- Gold-plated brass piezo vibrating comb ring with radial standing-wave teeth
         piezoRing =
             Paint 0x00D8A63A
-                (Cylinder { x = ux, y = uy, zMin = 1.68, radius = 2.48, height = 0.24, bore = 1.1 })
+                (Fuse
+                    [ Cylinder { x = ux, y = uy, zMin = 1.68, radius = 2.48, height = 0.18, bore = 1.15 }
+                    , Transform
+                        { x = ux
+                        , y = uy
+                        , z = 0
+                        , rz = 0
+                        , solid =
+                            Cut
+                                (gearSolid 16 2.38 1.66 0.1)
+                                [ Cylinder { x = 0, y = 0, zMin = 1.62, radius = 1.25, height = 0.2, bore = 0 } ]
+                        }
+                    ]
+                )
 
+        -- Curved carrier frame with 2 rounded mounting ears (Tech Guide p.20)
         carrier =
-            Paint 0x007E8898
-                (Prism
-                    { outline =
-                        [ ( ux - 3.0, uy - 2.6 )
-                        , ( ux + 2.8, uy - 2.6 )
-                        , ( ux + 2.8, uy + 2.6 )
-                        , ( ux - 3.0, uy + 2.6 )
-                        ]
-                    , holes = []
-                    , zMin = 1.88
-                    , height = 0.1
-                    }
+            Paint 0x008A96A8
+                (Fuse
+                    [ Cylinder { x = ux, y = uy, zMin = 1.84, radius = 2.52, height = 0.12, bore = 1.4 }
+                    , Prism
+                        { outline = capsuleOutline ( ux - 2.6, uy - 2.1 ) ( ux + 2.4, uy + 2.0 ) 0.85
+                        , holes = []
+                        , zMin = 1.86
+                        , height = 0.1
+                        }
+                    ]
                 )
     in
     { id = "s8f56-ultra-stator"
@@ -599,8 +820,8 @@ ultrasonicStatorPart =
         Fuse
             [ piezoRing
             , carrier
-            , screwSolid ( ux - 2.4, uy - 2.0 ) 1.98 0.44 0.08
-            , screwSolid ( ux + 2.2, uy + 2.0 ) 1.98 0.44 0.08
+            , screwSolid ( ux - 2.5, uy - 2.0 ) 1.96 0.44 0.08
+            , screwSolid ( ux + 2.3, uy + 1.95 ) 1.96 0.44 0.08
             ]
     , datums = [ Axis "s8f56-ultra-stator-axis" ( ux, uy, 1.68 ) ( 0, 0, 1 ) ]
     , dimensions = [ ( "Fasteners", Documented 2.0 (ServiceManual 3 "Two 0016 705 ultrasonic motor screws; keep piezo surface DRY & dust-free") ) ]
@@ -615,8 +836,8 @@ centerWheelPart =
     let
         wheel =
             Fuse
-                [ gearSolid 44 3.4 1.72 0.18
-                , Cylinder { x = 0, y = 0, zMin = 0.56, radius = 0.58, height = 1.48, bore = 0.28 }
+                [ spokedWheelSolid 44 3.4 2.75 0.95 5 1.72 0.18
+                , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 0.56, radius = 0.58, height = 1.48, bore = 0.28 })
                 ]
     in
     { id = "s8f56-center"
@@ -636,39 +857,49 @@ centerWheelPart =
 stemClutchPart : Part
 stemClutchPart =
     let
-        stem =
-            Transform
-                { x = 5.4
-                , y = 0
-                , z = 0
-                , rz = 0
-                , solid =
-                    Prism
-                        { outline = [ ( 0, -0.35 ), ( 9.4, -0.35 ), ( 9.4, 0.35 ), ( 0, 0.35 ) ]
-                        , holes = []
-                        , zMin = 1.14
-                        , height = 0.38
-                        }
+        -- Turned cylindrical stem with pilot, square & fluted crown
+        stemShaft =
+            Prism
+                { outline = roundedRectOutline 5.3 -0.28 13.7 0.28 0.18
+                , holes = []
+                , zMin = 1.16
+                , height = 0.34
                 }
 
         crownHead =
-            Paint 0x00D2D6DE
-                (Prism
-                    { outline = [ ( 13.6, -1.6 ), ( 15.0, -1.6 ), ( 15.0, 1.6 ), ( 13.6, 1.6 ) ]
-                    , holes = []
-                    , zMin = 0.78
-                    , height = 1.24
-                    }
+            Paint 0x00D8DDE5
+                (Fuse
+                    [ Prism
+                        { outline = roundedRectOutline 13.5 -1.65 15.0 1.65 0.45
+                        , holes = []
+                        , zMin = 0.78
+                        , height = 1.24
+                        }
+                    , Prism
+                        { outline = roundedRectOutline 13.1 -0.75 13.6 0.75 0.2
+                        , holes = []
+                        , zMin = 1.02
+                        , height = 0.68
+                        }
+                    ]
                 )
 
         clutch =
             Paint 0x00A8B0BC
-                (Prism
-                    { outline = [ ( 6.8, -0.95 ), ( 8.4, -0.95 ), ( 8.4, 0.95 ), ( 6.8, 0.95 ) ]
-                    , holes = []
-                    , zMin = 1.08
-                    , height = 0.5
-                    }
+                (Fuse
+                    [ Prism
+                        { outline = roundedRectOutline 6.8 -0.88 8.35 0.88 0.22
+                        , holes = []
+                        , zMin = 1.08
+                        , height = 0.5
+                        }
+                    , Prism
+                        { outline = roundedRectOutline 7.25 -0.62 7.85 0.62 0.12
+                        , holes = []
+                        , zMin = 1.04
+                        , height = 0.58
+                        }
+                    ]
                 )
     in
     { id = "s8f56-stem-clutch"
@@ -676,7 +907,7 @@ stemClutchPart =
     , name = "Setting stem & clutch wheel"
     , catalogueStep = 43
     , material = HardenedSteel
-    , solid = Fuse [ stem, crownHead, clutch ]
+    , solid = Fuse [ stemShaft, crownHead, clutch ]
     , datums = [ Axis "s8f56-stem-axis" ( 5.4, 0, 1.33 ) ( 1, 0, 0 ) ]
     , dimensions = [ ( "Crown positions", Documented 3.0 (ServiceManual 5 "Run / Click 1 Jumping Hour & Calendar Check / Click 2 Time Set & Hack") ) ]
     , color = 0x00B8C0CC
@@ -691,29 +922,43 @@ keylessPart =
         ( mx, my ) =
             minXY
 
+        -- Curved watchmaking setting lever (0383 116)
         settingLever =
-            Prism
-                { outline = [ ( 6.8, -1.4 ), ( 10.6, -1.4 ), ( 10.6, -0.25 ), ( 6.8, -0.25 ) ]
-                , holes = []
-                , zMin = 1.68
-                , height = 0.18
-                }
+            Fuse
+                [ Prism
+                    { outline = capsuleOutline ( 7.1, -0.85 ) ( 10.2, -0.75 ) 0.46
+                    , holes = []
+                    , zMin = 1.68
+                    , height = 0.18
+                    }
+                , Cylinder { x = 8.9, y = -1.25, zMin = 1.68, radius = 0.62, height = 0.18, bore = 0.24 }
+                ]
 
+        -- Curved forked yoke with integral return spring arm (0384 116)
         yoke =
-            Prism
-                { outline = [ ( 5.6, -3.4 ), ( 8.8, -3.4 ), ( 8.8, -2.0 ), ( 5.6, -2.0 ) ]
-                , holes = []
-                , zMin = 1.68
-                , height = 0.18
-                }
+            Fuse
+                [ Prism
+                    { outline = capsuleOutline ( 5.8, -2.5 ) ( 8.4, -2.95 ) 0.42
+                    , holes = []
+                    , zMin = 1.68
+                    , height = 0.18
+                    }
+                , Prism
+                    { outline = capsuleOutline ( 5.8, -2.5 ) ( 7.4, -1.2 ) 0.28
+                    , holes = []
+                    , zMin = 1.68
+                    , height = 0.18
+                    }
+                ]
 
+        -- Curved yoke guard plate (0388 116)
         yokeGuard =
             Paint 0x00C6CCD6
                 (Prism
-                    { outline = [ ( 6.2, -3.6 ), ( 10.2, -3.6 ), ( 10.2, -1.3 ), ( 6.2, -1.3 ) ]
+                    { outline = capsuleOutline ( 6.5, -2.8 ) ( 9.8, -1.7 ) 0.85
                     , holes = []
                     , zMin = 1.88
-                    , height = 0.12
+                    , height = 0.11
                     }
                 )
 
@@ -724,7 +969,11 @@ keylessPart =
                     , y = my
                     , z = 0
                     , rz = 0
-                    , solid = gearSolid 28 2.2 1.72 0.2
+                    , solid =
+                        Fuse
+                            [ spokedWheelSolid 28 2.2 1.68 0.72 4 1.72 0.18
+                            , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.68, radius = 0.45, height = 0.26, bore = 0.2 })
+                            ]
                     }
                 )
 
@@ -735,17 +984,22 @@ keylessPart =
                     , y = 2.0
                     , z = 0
                     , rz = 0
-                    , solid = gearSolid 20 1.6 1.74 0.18
+                    , solid =
+                        Fuse
+                            [ spokedWheelSolid 20 1.6 1.15 0.56 4 1.74 0.16
+                            , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.7, radius = 0.36, height = 0.22, bore = 0.16 })
+                            ]
                     }
                 )
 
+        -- Slender train wheel setting / hacking lever (0391 115)
         hackLever =
             Paint 0x009AA4B2
                 (Prism
-                    { outline = [ ( 2.0, -2.6 ), ( 5.8, -2.6 ), ( 5.8, -2.1 ), ( 2.0, -2.1 ) ]
+                    { outline = capsuleOutline ( 2.2, -2.4 ) ( 5.9, -2.2 ) 0.22
                     , holes = []
                     , zMin = 1.92
-                    , height = 0.1
+                    , height = 0.09
                     }
                 )
     in
@@ -772,22 +1026,30 @@ statorPart =
         ( cx, cy ) =
             coilXY
 
+        -- Curved horological C-yoke permalloy stator with rotor bore & saturation notches
         yoke =
             Cut
-                (Prism
-                    { outline =
-                        [ ( cx - 3.6, cy - 1.5 )
-                        , ( rx + 2.4, ry + 1.8 )
-                        , ( rx + 2.4, ry - 2.2 )
-                        , ( rx - 2.2, ry - 2.2 )
-                        , ( cx - 3.6, cy - 3.1 )
-                        ]
-                    , holes = []
-                    , zMin = 1.7
-                    , height = 0.24
-                    }
+                (Fuse
+                    [ Cylinder { x = rx, y = ry, zMin = 1.7, radius = 2.35, height = 0.24, bore = 0 }
+                    , Prism
+                        { outline = capsuleOutline ( cx - 3.6, cy ) ( rx - 0.8, ry + 1.2 ) 0.95
+                        , holes = []
+                        , zMin = 1.7
+                        , height = 0.24
+                        }
+                    , Prism
+                        { outline = capsuleOutline ( cx + 3.6, cy ) ( rx + 1.1, ry + 0.9 ) 0.95
+                        , holes = []
+                        , zMin = 1.7
+                        , height = 0.24
+                        }
+                    ]
                 )
-                [ Cylinder { x = rx, y = ry, zMin = 1.66, radius = 1.48, height = 0.34, bore = 0 } ]
+                [ Cylinder { x = rx, y = ry, zMin = 1.66, radius = 1.48, height = 0.34, bore = 0 }
+                , -- Twin permalloy saturation notches at 45° / 225°
+                  Cylinder { x = rx + 1.55, y = ry - 1.55, zMin = 1.66, radius = 0.52, height = 0.34, bore = 0 }
+                , Cylinder { x = rx - 1.55, y = ry + 1.55, zMin = 1.66, radius = 0.52, height = 0.34, bore = 0 }
+                ]
     in
     { id = "s8f56-stator"
     , reference = "4239 115"
@@ -811,16 +1073,22 @@ rotorPart =
 
         magnet =
             Paint 0x002B303A
-                (Cylinder { x = rx, y = ry, zMin = 1.72, radius = 1.12, height = 0.22, bore = 0 })
+                (Cylinder { x = rx, y = ry, zMin = 1.72, radius = 1.12, height = 0.22, bore = 0.38 })
 
         pinion =
-            Transform
-                { x = rx
-                , y = ry
-                , z = 0
-                , rz = 0
-                , solid = gearSolid 8 0.56 1.7 0.36
-                }
+            Paint 0x00D8DDE5
+                (Transform
+                    { x = rx
+                    , y = ry
+                    , z = 0
+                    , rz = 0
+                    , solid =
+                        Fuse
+                            [ gearSolid 8 0.56 1.7 0.36
+                            , Cylinder { x = 0, y = 0, zMin = 1.68, radius = 0.2, height = 0.44, bore = 0 }
+                            ]
+                    }
+                )
     in
     { id = "s8f56-rotor"
     , reference = "4146 116"
@@ -850,8 +1118,8 @@ fifthWheelPart =
                 , rz = 0
                 , solid =
                     Fuse
-                        [ gearSolid 30 2.0 1.76 0.16
-                        , Cylinder { x = 0, y = 0, zMin = 1.72, radius = 0.45, height = 0.34, bore = 0 }
+                        [ spokedWheelSolid 30 2.0 1.54 0.65 5 1.76 0.16
+                        , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.72, radius = 0.36, height = 0.34, bore = 0 })
                         ]
                 }
     in
@@ -883,8 +1151,8 @@ thirdWheelPart =
                 , rz = 0
                 , solid =
                     Fuse
-                        [ gearSolid 32 2.2 1.76 0.18
-                        , Cylinder { x = 0, y = 0, zMin = 1.72, radius = 0.48, height = 0.34, bore = 0 }
+                        [ spokedWheelSolid 32 2.2 1.72 0.68 5 1.76 0.18
+                        , Paint 0x00D2D7E0 (Cylinder { x = 0, y = 0, zMin = 1.72, radius = 0.38, height = 0.34, bore = 0 })
                         ]
                 }
     in
@@ -907,8 +1175,8 @@ fourthWheelPart =
     let
         wheel =
             Fuse
-                [ gearSolid 38 2.65 1.94 0.16
-                , Cylinder { x = 0, y = 0, zMin = 1.88, radius = 0.42, height = 0.24, bore = 0 }
+                [ spokedWheelSolid 38 2.65 2.08 0.72 5 1.94 0.16
+                , Paint 0x00D8DDE5 (Cylinder { x = 0, y = 0, zMin = 1.88, radius = 0.34, height = 0.24, bore = 0 })
                 ]
     in
     { id = "s8f56-fourth"
@@ -928,30 +1196,19 @@ fourthWheelPart =
 trainBridgePart : Part
 trainBridgePart =
     let
-        plate =
+        -- Sculpted curved horological train wheel bridge (0125 254) wrapping pivots cleanly
+        body =
             Cut
-                (Prism
-                    { outline =
-                        [ ( -3.8, -0.4 )
-                        , ( 6.8, -0.4 )
-                        , ( 6.8, 6.4 )
-                        , ( -3.8, 6.4 )
-                        ]
-                    , holes = []
-                    , zMin = 2.2
-                    , height = 0.22
-                    }
+                (Fuse
+                    [ Prism { outline = capsuleOutline ( -2.8, 3.0 ) ( 4.8, 4.8 ) 1.75, holes = [], zMin = 2.2, height = 0.22 }
+                    , Prism { outline = capsuleOutline ( -2.2, 2.2 ) ( 0.0, 0.0 ) 1.45, holes = [], zMin = 2.2, height = 0.22 }
+                    , Prism { outline = capsuleOutline ( 0.0, 0.0 ) ( 5.6, 0.8 ) 1.25, holes = [], zMin = 2.2, height = 0.22 }
+                    , Prism { outline = capsuleOutline ( 4.6, 4.8 ) ( 5.6, 0.8 ) 1.15, holes = [], zMin = 2.2, height = 0.22 }
+                    , Cylinder { x = 0, y = 0, zMin = 2.2, radius = 1.65, height = 0.22, bore = 0 }
+                    , Cylinder { x = -3.0, y = 4.6, zMin = 2.2, radius = 1.2, height = 0.22, bore = 0 }
+                    ]
                 )
                 [ Cylinder { x = 0, y = 0, zMin = 2.16, radius = 0.72, height = 0.3, bore = 0 } ]
-
-        jewelRotor =
-            Paint 0x00D83868 (Cylinder { x = Tuple.first rotorXY, y = Tuple.second rotorXY, zMin = 2.24, radius = 0.45, height = 0.2, bore = 0.14 })
-
-        jewelFifth =
-            Paint 0x00D83868 (Cylinder { x = Tuple.first fifthXY, y = Tuple.second fifthXY, zMin = 2.24, radius = 0.45, height = 0.2, bore = 0.14 })
-
-        jewelThird =
-            Paint 0x00D83868 (Cylinder { x = Tuple.first thirdXY, y = Tuple.second thirdXY, zMin = 2.24, radius = 0.45, height = 0.2, bore = 0.14 })
     in
     { id = "s8f56-train-bridge"
     , reference = "0125 254 / 0016 704 (×2)"
@@ -960,12 +1217,12 @@ trainBridgePart =
     , material = NickelSilver
     , solid =
         Fuse
-            [ plate
-            , jewelRotor
-            , jewelFifth
-            , jewelThird
-            , screwSolid ( -3.0, 5.4 ) 2.38 0.46 0.08
-            , screwSolid ( 6.0, 0.6 ) 2.38 0.46 0.08
+            [ body
+            , rubyJewel rotorXY 2.24 0.42 0.2
+            , rubyJewel fifthXY 2.24 0.42 0.2
+            , rubyJewel thirdXY 2.24 0.42 0.2
+            , screwSolid ( -3.0, 4.6 ) 2.38 0.46 0.08
+            , screwSolid ( 5.6, 0.8 ) 2.38 0.46 0.08
             ]
     , datums = [ Plane "s8f56-train-bridge-top" 2.46 ]
     , dimensions = [ ( "Fasteners", Documented 2.0 (ServiceManual 3 "Two 0016 704 train wheel bridge screws") ) ]
@@ -981,42 +1238,53 @@ coilBlockPart =
         ( cx, cy ) =
             coilXY
 
-        winding =
-            Paint 0x00C86E34
-                (Prism
-                    { outline =
-                        [ ( cx - 3.6, cy - 1.25 )
-                        , ( cx + 3.6, cy - 1.25 )
-                        , ( cx + 3.6, cy + 1.25 )
-                        , ( cx - 3.6, cy + 1.25 )
-                        ]
-                    , holes = []
-                    , zMin = 2.04
-                    , height = 0.42
-                    }
-                )
-
+        -- Permalloy core bar with rounded screw-hole end ears
         core =
             Paint 0x00929CA8
-                (Prism
-                    { outline =
-                        [ ( cx - 4.4, cy - 0.55 )
-                        , ( cx + 4.4, cy - 0.55 )
-                        , ( cx + 4.4, cy + 0.55 )
-                        , ( cx - 4.4, cy + 0.55 )
+                (Cut
+                    (Fuse
+                        [ Prism { outline = capsuleOutline ( cx - 4.3, cy ) ( cx + 4.3, cy ) 0.65, holes = [], zMin = 2.12, height = 0.22 }
+                        , Cylinder { x = cx - 4.1, y = cy, zMin = 2.1, radius = 0.92, height = 0.26, bore = 0 }
+                        , Cylinder { x = cx + 4.1, y = cy, zMin = 2.1, radius = 0.92, height = 0.26, bore = 0 }
                         ]
-                    , holes = []
-                    , zMin = 2.1
-                    , height = 0.26
-                    }
+                    )
+                    [ Cylinder { x = cx - 4.1, y = cy, zMin = 2.04, radius = 0.36, height = 0.36, bore = 0 }
+                    , Cylinder { x = cx + 4.1, y = cy, zMin = 2.04, radius = 0.36, height = 0.36, bore = 0 }
+                    ]
                 )
+
+        -- Molded dark polymer bobbin end-flanges
+        flangeL =
+            Paint 0x002B303A
+                (Prism { outline = roundedRectOutline (cx - 3.35) (cy - 1.25) (cx - 2.95) (cy + 1.25) 0.16, holes = [], zMin = 2.04, height = 0.42 })
+
+        flangeR =
+            Paint 0x002B303A
+                (Prism { outline = roundedRectOutline (cx + 2.95) (cy - 1.25) (cx + 3.35) (cy + 1.25) 0.16, holes = [], zMin = 2.04, height = 0.42 })
+
+        -- Enamelled copper wire winding drum with stepped rounded profile
+        winding =
+            Paint 0x00C86E34
+                (Fuse
+                    [ Prism { outline = roundedRectOutline (cx - 2.98) (cy - 1.12) (cx + 2.98) (cy + 1.12) 0.35, holes = [], zMin = 2.08, height = 0.34 }
+                    , Prism { outline = roundedRectOutline (cx - 2.92) (cy - 0.85) (cx + 2.92) (cy + 0.85) 0.25, holes = [], zMin = 2.04, height = 0.42 }
+                    ]
+                )
+
+        -- Tiny solder lead board tab with two gold output pads
+        leadTab =
+            Fuse
+                [ Paint 0x00165B3E (Prism { outline = roundedRectOutline (cx + 1.5) (cy - 1.65) (cx + 3.4) (cy - 1.05) 0.15, holes = [], zMin = 2.34, height = 0.1 })
+                , enigPad ( cx + 2.05, cy - 1.38 ) 0.3 0.08 2.42 0.04
+                , enigPad ( cx + 2.85, cy - 1.38 ) 0.3 0.08 2.42 0.04
+                ]
     in
     { id = "s8f56-coil"
     , reference = "4002 115"
     , name = "Coil block (3.6–4.0 kΩ stepping coil)"
     , catalogueStep = 13
     , material = Brass
-    , solid = Fuse [ winding, core ]
+    , solid = Fuse [ core, flangeL, flangeR, winding, leadTab ]
     , datums = [ Plane "s8f56-coil-top" 2.46 ]
     , dimensions = [ ( "Resistance", Documented 3.8 (ServiceManual 22 "3.6 – 4.0 kΩ measured across coil board patterns") ) ]
     , color = 0x00C86E34
@@ -1028,57 +1296,144 @@ coilBlockPart =
 circuitBlockPart : Part
 circuitBlockPart =
     let
-        pcb =
-            Cylinder { x = 0, y = 0, zMin = 2.54, radius = 11.4, height = 0.2, bore = 1.5 }
-
-        icChip =
-            Paint 0x001E222A
-                (Prism
-                    { outline = [ ( -2.2, 3.6 ), ( 2.4, 3.6 ), ( 2.4, 7.0 ), ( -2.2, 7.0 ) ]
-                    , holes = []
-                    , zMin = 2.56
-                    , height = 0.24
-                    }
+        -- Contoured 8F56A PCB silhouette traced from Technical Guide p.8:
+        -- curved green FR-4 board wrapping around the central gear train & coil with screw relief notches.
+        pcbSubstrate =
+            Cut
+                (Fuse
+                    [ -- Main crescent board body
+                      Prism
+                        { outline = ringOutline 3.4 11.2 (degrees 55) (degrees 315) 72
+                        , holes = []
+                        , zMin = 2.54
+                        , height = 0.14
+                        }
+                    , -- Upper-right lobe carrying Y pad & coil output terminal
+                      Prism
+                        { outline = ringOutline 5.8 11.0 (degrees -25) (degrees 62) 28
+                        , holes = []
+                        , zMin = 2.54
+                        , height = 0.14
+                        }
+                    , -- Central IC island bridge
+                      Prism
+                        { outline = capsuleOutline ( -4.2, 5.2 ) ( 3.2, 5.0 ) 2.35
+                        , holes = []
+                        , zMin = 2.54
+                        , height = 0.14
+                        }
+                    ]
                 )
+                [ -- Central train & 4th wheel clearance aperture
+                  Cylinder { x = 0.6, y = 0.4, zMin = 2.5, radius = 3.6, height = 0.22, bore = 0 }
+                , -- Guide pin A & B locating holes + cover screw clearance notches
+                  Cylinder { x = 9.0, y = 5.2, zMin = 2.5, radius = 0.72, height = 0.22, bore = 0 }
+                , Cylinder { x = -6.0, y = 8.5, zMin = 2.5, radius = 0.72, height = 0.22, bore = 0 }
+                , Cylinder { x = -8.0, y = -6.7, zMin = 2.5, radius = 0.72, height = 0.22, bore = 0 }
+                , Cylinder { x = 8.0, y = -6.7, zMin = 2.5, radius = 0.72, height = 0.22, bore = 0 }
+                ]
 
+        -- Raised copper bus traces under emerald solder mask (z = 2.68..2.705)
+        traces =
+            [ traceSegment ( -1.8, 5.6 ) ( -7.2, 6.2 ) 0.22 2.68 0.024
+            , traceSegment ( -0.4, 6.2 ) ( -2.2, 8.4 ) 0.22 2.68 0.024
+            , traceSegment ( 1.6, 5.2 ) ( 6.2, 5.4 ) 0.22 2.68 0.024
+            , traceSegment ( -2.2, 4.4 ) ( -6.6, -0.4 ) 0.22 2.68 0.024
+            , traceSegment ( -6.6, -0.4 ) ( -8.4, -3.2 ) 0.22 2.68 0.024
+            , traceSegment ( -5.2, -3.4 ) ( -3.0, -9.0 ) 0.22 2.68 0.024
+            , traceSegment ( 1.4, 6.4 ) ( 3.2, 7.2 ) 0.2 2.68 0.024
+            , traceSegment ( -2.4, 3.8 ) ( -4.8, -2.6 ) 0.18 2.68 0.024
+            , traceSegment ( 2.2, 4.2 ) ( 7.8, 1.8 ) 0.18 2.68 0.024
+            , traceSegment ( 7.8, 1.8 ) ( 6.2, -3.8 ) 0.18 2.68 0.024
+            ]
+
+        -- Matte-black chamfered CMOS IC chip with fine silver gull-wing pins & pin-1 dot (z = 2.68..2.80)
+        icPackage =
+            Fuse
+                [ Paint 0x001A1E26
+                    (Prism
+                        { outline = roundedRectOutline -2.2 3.8 2.0 6.8 0.35
+                        , holes = []
+                        , zMin = 2.68
+                        , height = 0.12
+                        }
+                    )
+                , Paint 0x00D8DDE5 (Cylinder { x = -1.55, y = 6.2, zMin = 2.79, radius = 0.22, height = 0.02, bore = 0 })
+                , -- Silver leadframe pads along top & bottom of IC
+                  Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.8 6.75 -1.45 7.1 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.0 6.75 -0.65 7.1 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -0.2 6.75 0.15 7.1 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 0.6 6.75 0.95 7.1 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 1.35 6.75 1.7 7.1 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.8 3.5 -1.45 3.85 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -1.0 3.5 -0.65 3.85 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline -0.2 3.5 0.15 3.85 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 0.6 3.5 0.95 3.85 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                , Paint 0x00D8DDE5 (Prism { outline = roundedRectOutline 1.35 3.5 1.7 3.85 0.06, holes = [], zMin = 2.68, height = 0.04 })
+                ]
+
+        -- Tubular metallic 196,608 Hz tuning-fork quartz crystal can + twin silver lead legs
         crystal196k =
-            Paint 0x00D8DDE5
-                (Prism
-                    { outline = [ ( -7.8, -5.8 ), ( -3.8, -5.8 ), ( -3.8, -3.6 ), ( -7.8, -3.6 ) ]
-                    , holes = []
-                    , zMin = 2.56
-                    , height = 0.24
-                    }
-                )
+            Transform
+                { x = -5.4
+                , y = -5.4
+                , z = 0
+                , rz = degrees 32
+                , solid =
+                    Fuse
+                        [ Paint 0x00D8DDE5
+                            (Prism
+                                { outline = capsuleOutline ( -1.85, 0.0 ) ( 1.85, 0.0 ) 0.82
+                                , holes = []
+                                , zMin = 2.68
+                                , height = 0.12
+                                }
+                            )
+                        , Paint 0x009AA4B2
+                            (Prism
+                                { outline = roundedRectOutline -2.2 -0.52 -1.75 0.52 0.12
+                                , holes = []
+                                , zMin = 2.68
+                                , height = 0.1
+                                }
+                            )
+                        , Paint 0x00D8DDE5 (Prism { outline = capsuleOutline ( -2.1, 0.28 ) ( -2.95, 0.35 ) 0.1, holes = [], zMin = 2.68, height = 0.05 })
+                        , Paint 0x00D8DDE5 (Prism { outline = capsuleOutline ( -2.1, -0.28 ) ( -2.95, -0.35 ) 0.1, holes = [], zMin = 2.68, height = 0.05 })
+                        ]
+                }
 
-        -- Five gold calibration/reset pads (AC, Ø, Y, M, D) per Tech Guide p.8 & p.14
-        padAC =
-            Paint 0x00F0C24B (Cylinder { x = -3.0, y = -9.0, zMin = 2.58, radius = 0.65, height = 0.22, bore = 0 })
+        -- SMD ceramic decoupling capacitors
+        caps =
+            [ smdCapacitor ( -5.2, 2.8 ) (degrees 15) 2.68 0.1
+            , smdCapacitor ( 4.4, 3.6 ) (degrees -35) 2.68 0.1
+            , smdCapacitor ( 0.6, -7.8 ) (degrees 8) 2.68 0.1
+            ]
 
-        padZero =
-            Paint 0x00F0C24B (Cylinder { x = -7.2, y = 6.2, zMin = 2.58, radius = 0.55, height = 0.22, bore = 0 })
-
-        padY =
-            Paint 0x00F0C24B (Cylinder { x = 6.2, y = 5.4, zMin = 2.58, radius = 0.55, height = 0.22, bore = 0 })
-
-        padM =
-            Paint 0x00F0C24B (Cylinder { x = -2.2, y = 8.4, zMin = 2.58, radius = 0.55, height = 0.22, bore = 0 })
-
-        padD =
-            Paint 0x00F0C24B (Cylinder { x = -8.4, y = -3.2, zMin = 2.58, radius = 0.55, height = 0.22, bore = 0 })
+        -- Five drilled ENIG gold ring programming pads (AC, Ø, Y, M, D) + coil & battery pads
+        pads =
+            [ enigPad ( -3.0, -9.0 ) 0.72 0.26 2.68 0.045
+            , enigPad ( -7.2, 6.2 ) 0.64 0.22 2.68 0.045
+            , enigPad ( 6.2, 5.4 ) 0.64 0.22 2.68 0.045
+            , enigPad ( -2.2, 8.4 ) 0.64 0.22 2.68 0.045
+            , enigPad ( -8.4, -3.2 ) 0.64 0.22 2.68 0.045
+            , enigPad ( 3.2, 7.2 ) 0.52 0.18 2.68 0.045
+            , enigPad ( 4.3, 6.8 ) 0.52 0.18 2.68 0.045
+            , enigPad ( 6.2, -3.8 ) 0.62 0.22 2.68 0.045
+            , enigPad ( 8.4, -0.2 ) 0.56 0.2 2.68 0.045
+            ]
     in
     { id = "s8f56-circuit"
     , reference = "4003 091 / 4281 115 / 4281 119 / 4270 415 / 4216 116"
     , name = "Circuit block (196,608 Hz HAQ), contact springs & battery (–) lead"
     , catalogueStep = 8
     , material = Rubber
-    , solid = Fuse [ pcb, icChip, crystal196k, padAC, padZero, padY, padM, padD ]
+    , solid = Fuse ([ pcbSubstrate, icPackage, crystal196k ] ++ traces ++ caps ++ pads)
     , datums = [ Plane "s8f56-circuit-top" 2.8 ]
     , dimensions =
         [ ( "Oscillator", Documented 196608.0 (ServiceManual 1 "196,608 Hz high-frequency quartz (±20 s/year)") )
         , ( "Circuit current", Documented 0.9 (ServiceManual 22 "< 0.9 µA circuit alone; < 1.3 µA whole movement at 3.0 V") )
         ]
-    , color = 0x001D6B4A
+    , color = 0x00165B3E
     , pivotX = 0
     , pivotY = 0
     }
@@ -1089,25 +1444,39 @@ circuitCoverPart =
     let
         cover =
             Cut
-                (Cylinder { x = 0, y = 0, zMin = 2.88, radius = 11.9, height = 0.16, bore = 2.2 })
-                [ Cylinder { x = -3.0, y = -9.0, zMin = 2.84, radius = 1.05, height = 0.26, bore = 0 }
-                , Cylinder { x = -7.2, y = 6.2, zMin = 2.84, radius = 0.95, height = 0.26, bore = 0 }
-                , Cylinder { x = 6.2, y = 5.4, zMin = 2.84, radius = 0.95, height = 0.26, bore = 0 }
-                , Cylinder { x = -2.2, y = 8.4, zMin = 2.84, radius = 0.95, height = 0.26, bore = 0 }
-                , Cylinder { x = -8.4, y = -3.2, zMin = 2.84, radius = 0.95, height = 0.26, bore = 0 }
+                (Cylinder { x = 0, y = 0, zMin = 2.88, radius = 11.85, height = 0.15, bore = 3.2 })
+                [ -- Five programming pad access windows (AC, Ø, Y, M, D)
+                  Cylinder { x = -3.0, y = -9.0, zMin = 2.84, radius = 1.1, height = 0.26, bore = 0 }
+                , Cylinder { x = -7.2, y = 6.2, zMin = 2.84, radius = 1.0, height = 0.26, bore = 0 }
+                , Cylinder { x = 6.2, y = 5.4, zMin = 2.84, radius = 1.0, height = 0.26, bore = 0 }
+                , Cylinder { x = -2.2, y = 8.4, zMin = 2.84, radius = 1.0, height = 0.26, bore = 0 }
+                , Cylinder { x = -8.4, y = -3.2, zMin = 2.84, radius = 1.0, height = 0.26, bore = 0 }
+                , -- Weight-relief & IC/crystal inspection cutouts matching 4461 026 cover
+                  Cylinder { x = 0.0, y = 5.3, zMin = 2.84, radius = 2.25, height = 0.26, bore = 0 }
+                , Cylinder { x = -5.4, y = -5.4, zMin = 2.84, radius = 2.0, height = 0.26, bore = 0 }
+                , Cylinder { x = 6.8, y = -1.2, zMin = 2.84, radius = 2.3, height = 0.26, bore = 0 }
                 ]
 
+        -- Four integral perimeter battery-retention hooking clips (Tech Guide p.12)
+        hookAt deg =
+            Prism
+                { outline = ringOutline 11.4 12.25 (degrees (deg - 7)) (degrees (deg + 7)) 8
+                , holes = []
+                , zMin = 2.88
+                , height = 0.19
+                }
+
         s1 =
-            polar 10.4 (degrees 30)
+            ( 9.0, 5.2 )
 
         s2 =
-            polar 10.4 (degrees 125)
+            ( -6.0, 8.5 )
 
         s3 =
-            polar 10.4 (degrees 220)
+            ( -8.0, -6.7 )
 
         s4 =
-            polar 10.4 (degrees 320)
+            ( 8.0, -6.7 )
     in
     { id = "s8f56-circuit-cover"
     , reference = "4461 026 / 0016 704 (×4)"
@@ -1117,12 +1486,16 @@ circuitCoverPart =
     , solid =
         Fuse
             [ cover
+            , hookAt 55
+            , hookAt 145
+            , hookAt 235
+            , hookAt 325
             , screwSolid s1 2.98 0.46 0.08
             , screwSolid s2 2.98 0.46 0.08
             , screwSolid s3 2.98 0.46 0.08
             , screwSolid s4 2.98 0.46 0.08
             ]
-    , datums = [ Plane "s8f56-cover-top" 3.06 ]
+    , datums = [ Plane "s8f56-cover-top" 3.07 ]
     , dimensions = [ ( "Battery hooks", Documented 4.0 (ServiceManual 12 "4 integral hooking clips retain BR2412 / CR2412 lithium cell") ) ]
     , color = 0x00CFD4DC
     , pivotX = 0
@@ -1137,17 +1510,20 @@ batteryPart =
             Paint 0x00F4F6F9
                 (Cylinder { x = 0, y = 0, zMin = 3.16, radius = 12.15, height = 0.08, bore = 0 })
 
+        -- Chamfered brushed-nickel BR2412 coin cell with rolled crimp shoulder
         cell =
-            Cylinder { x = 0, y = 0, zMin = 3.24, radius = 12.0, height = 1.12, bore = 0 }
+            Fuse
+                [ Cylinder { x = 0, y = 0, zMin = 3.24, radius = 11.95, height = 0.96, bore = 0 }
+                , Cylinder { x = 0, y = 0, zMin = 4.18, radius = 11.45, height = 0.16, bore = 0 }
+                ]
 
+        -- Crown-direction arrow indicator pointing to 3 o'clock stem (Tech Guide p.3)
         crownArrow =
             Paint 0x00E04F44
-                (Prism
-                    { outline = [ ( 5.4, -0.5 ), ( 10.4, -0.5 ), ( 10.4, 0.5 ), ( 5.4, 0.5 ) ]
-                    , holes = []
-                    , zMin = 4.32
-                    , height = 0.04
-                    }
+                (Fuse
+                    [ Prism { outline = capsuleOutline ( 5.2, 0.0 ) ( 9.6, 0.0 ) 0.34, holes = [], zMin = 4.32, height = 0.04 }
+                    , Prism { outline = [ ( 9.1, -0.85 ), ( 10.6, 0.0 ), ( 9.1, 0.85 ) ], holes = [], zMin = 4.32, height = 0.04 }
+                    ]
                 )
     in
     { id = "s8f56-battery"

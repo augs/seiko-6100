@@ -303,6 +303,23 @@ programs =
    c=base*mix(rim,.21+.12*R.y+.52*spec,face)+.013*noise;
  }
  if(finish==9.)c=base*(.91+.045*cos(t*5.)+.051*noise)+.025*noise;
+ if(finish==36. || finish==38.){
+   // FR-4 / polyimide watch PCB solder mask with woven glass-cloth micro-texture and satin lacquer sheen.
+   vec2 weave=p.xy*26.;
+   float fib=sin(weave.x)*sin(weave.y)*.035+.025*warp(p.xy*14.);
+   float sheen=pow(max(0.,dot(R,normalize(vec3(.28,.52,.81)))),18.)*.24;
+   float sideShade=.62+.38*face;
+   float traceLift=finish==38. ? (.16+.12*cos(4.*R.x+3.*R.y)) : 0.;
+   c=base*(.86+.12*cos(t*4.)+fib+traceLift)*sideShade+vec3(.22,.34,.28)*sheen;
+ }
+ if(finish==37.){
+   // Amorphous-silicon Eco-Drive photovoltaic wafer with 6 radial collector lines and glass reflection.
+   float sector=abs(sin(atan(p.y,p.x)*3.));
+   float collector=1.-smoothstep(.018,.045,sector)*smoothstep(2.4,3.2,length(p.xy));
+   float glass=pow(max(0.,dot(R,normalize(vec3(.25,.55,.8)))),28.)*.45;
+   float tiltBand=.84+.16*cos(3.*R.x+2.*R.y);
+   c=mix(base*tiltBand,vec3(.55,.64,.76),collector*.38)+vec3(.55,.68,.92)*glass;
+ }
  if(finish==11. || finish==30.){
    vec3 viewDir=normalize(vec3(-eye.xy*.012,1.));
    float fresnel=pow(1.-abs(dot(N,viewDir)),2.2);
@@ -348,10 +365,11 @@ programs =
  c+=(hash(gl_FragCoord.xy)-.5)/255.;
  gl_FragColor=vec4(c,alpha);}""" )
         , ( "postVertex", E.string """varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}""" )
-        , ( "postFragment", E.string """varying vec2 v;uniform sampler2D img,depth;uniform vec2 scale;uniform bool diagram;
+        , ( "postFragment", E.string """varying vec2 v;uniform sampler2D img,depth;uniform vec2 scale,resolution;uniform bool diagram;
  void main(){vec4 c=texture2D(img,v);float z=texture2D(depth,v).x;if(z<1.){
+ vec2 px=1./max(vec2(1.),resolution);
  if(diagram){
-    vec2 stepUV=1.2/vec2(textureSize(depth,0));
+    vec2 stepUV=1.2*px;
     float edge=0.;
     for(int i=0;i<4;i++){
        vec2 delta=stepUV*vec2(cos(float(i)*.785398),sin(float(i)*.785398));
@@ -376,7 +394,6 @@ programs =
     shadow+=smoothstep(.95*d,1.63*d,delta);
     dir=mat2(-.737,.675,-.675,-.737)*dir;
  }
- vec2 px = 1./vec2(textureSize(depth,0));
  float forward=(texture2D(depth,v+px*vec2(-1.,1.)).r-z)*100.;
  float back=(texture2D(depth,v+px*vec2(1.,-1.)).r-z)*100.;
  float bevel=smoothstep(.012,.1,max(forward,back))*smoothstep(.012,.1,forward+back);
