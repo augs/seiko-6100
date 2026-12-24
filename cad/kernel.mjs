@@ -803,204 +803,209 @@ export function createInspector(oc, assembly, options = {}) {
     );
   }
   const motion = new Map();
-  for (const pose of assembly.dynamicPoses ?? []) {
-    motion.set(pose.id, () => {
-      const escBase = shapeById.get("escape-wheel");
-      const forkBase = shapeById.get("pallet-fork");
-      const balBase = shapeById.get("balance-complete");
-      const escMeta = partMeta.get("escape-wheel");
-      const forkMeta = partMeta.get("pallet-fork");
-      const balMeta = partMeta.get("balance-complete");
+  const isMechanical =
+    (assembly.dynamicPoses?.length ?? 0) > 0 ||
+    (assembly.drivePoses?.length ?? 0) > 0;
+  if (isMechanical) {
+    for (const pose of assembly.dynamicPoses ?? []) {
+      motion.set(pose.id, () => {
+        const escBase = shapeById.get("escape-wheel");
+        const forkBase = shapeById.get("pallet-fork");
+        const balBase = shapeById.get("balance-complete");
+        const escMeta = partMeta.get("escape-wheel");
+        const forkMeta = partMeta.get("pallet-fork");
+        const balMeta = partMeta.get("balance-complete");
 
-      const escR = rotateShapeAroundZ(
-        oc,
-        escBase,
-        escMeta.pivotX,
-        escMeta.pivotY,
-        pose.escapeRad,
-      );
-      const forkR = rotateShapeAroundZ(
-        oc,
-        forkBase,
-        forkMeta.pivotX,
-        forkMeta.pivotY,
-        pose.forkRad,
-      );
-      const balR = rotateShapeAroundZ(
-        oc,
-        balBase,
-        balMeta.pivotX,
-        balMeta.pivotY,
-        pose.balanceRad,
-      );
+        const escR = rotateShapeAroundZ(
+          oc,
+          escBase,
+          escMeta.pivotX,
+          escMeta.pivotY,
+          pose.escapeRad,
+        );
+        const forkR = rotateShapeAroundZ(
+          oc,
+          forkBase,
+          forkMeta.pivotX,
+          forkMeta.pivotY,
+          pose.forkRad,
+        );
+        const balR = rotateShapeAroundZ(
+          oc,
+          balBase,
+          balMeta.pivotX,
+          balMeta.pivotY,
+          pose.balanceRad,
+        );
 
-      const ef = measurePair(oc, escR, forkR, false);
-      const fb = measurePair(oc, forkR, balR, false);
-      const { status, note } = escapementStatus(pose, ef, fb);
+        const ef = measurePair(oc, escR, forkR, false);
+        const fb = measurePair(oc, forkR, balR, false);
+        const { status, note } = escapementStatus(pose, ef, fb);
 
+        return {
+          id: pose.id,
+          name: pose.name,
+          phase: pose.phase,
+          escapeForkDistanceMm: ef.minDistanceMm,
+          escapeForkOverlapMm3: ef.overlapVolumeMm3,
+          forkBalanceDistanceMm: fb.minDistanceMm,
+          forkBalanceOverlapMm3: fb.overlapVolumeMm3,
+          status,
+          note,
+        };
+      });
+    }
+
+    if (options.runDynamic !== false) {
+      const drives = driveChecks(
+        oc,
+        assembly,
+        partMeta,
+        shapeById,
+        measurePair,
+        options.progress,
+        buildSigned,
+        derive,
+      );
+      for (const [id, check] of drives) motion.set(id, check);
+    }
+    // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 12L/80T → Third 10L/60T → Fourth 8L)
+    motion.set("train-pitch", () => {
+      const barMeta = partMeta.get("barrel-complete");
+      const thMeta = partMeta.get("third-wheel");
+      const barS = shapeById.get("barrel-complete");
+      const cenS = shapeById.get("center-wheel");
+      const thS = shapeById.get("third-wheel");
+      const f4S = shapeById.get("fourth-wheel");
+      const stepCenter = (2 * Math.PI) / 80;
+      let maxTrainOverlap = 0;
+      let minTrainDist = Infinity;
+      for (let i = 1; i <= 4; i++) {
+        const dCenter = (stepCenter * i) / 4;
+        const dBarrel = -dCenter / 7.0;
+        const dThird = -dCenter * 8.0;
+        const dFourth = dCenter * 60.0;
+        const barR = rotateShapeAroundZ(
+          oc,
+          barS,
+          barMeta.pivotX,
+          barMeta.pivotY,
+          dBarrel,
+        );
+        const cenR = rotateShapeAroundZ(oc, cenS, 0, 0, dCenter);
+        const thR = rotateShapeAroundZ(
+          oc,
+          thS,
+          thMeta.pivotX,
+          thMeta.pivotY,
+          dThird,
+        );
+        const f4R = rotateShapeAroundZ(oc, f4S, 0, 0, dFourth);
+        for (const [a, b] of [
+          [barR, cenR],
+          [cenR, thR],
+          [thR, f4R],
+        ]) {
+          const m = measurePair(oc, a, b, false);
+          minTrainDist = Math.min(minTrainDist, m.minDistanceMm);
+          maxTrainOverlap = Math.max(maxTrainOverlap, m.overlapVolumeMm3);
+        }
+      }
+      const trainOk = maxTrainOverlap <= 0.005;
       return {
-        id: pose.id,
-        name: pose.name,
-        phase: pose.phase,
-        escapeForkDistanceMm: ef.minDistanceMm,
-        escapeForkOverlapMm3: ef.overlapVolumeMm3,
-        forkBalanceDistanceMm: fb.minDistanceMm,
-        forkBalanceOverlapMm3: fb.overlapVolumeMm3,
-        status,
-        note,
+        id: "train-pitch",
+        name: "9 · Going train coupled pitch",
+        phase: "84:12 · 80:10 · 60:8",
+        escapeForkDistanceMm: minTrainDist,
+        escapeForkOverlapMm3: maxTrainOverlap,
+        forkBalanceDistanceMm: minTrainDist,
+        forkBalanceOverlapMm3: 0,
+        status: trainOk ? "pass" : "fail",
+        note: trainOk
+          ? `Coupled 3-stage pitch sweep clear (max overlap ${maxTrainOverlap.toFixed(5)} mm³)`
+          : `Going train tooth jam detected (${maxTrainOverlap.toFixed(5)} mm³)`,
       };
     });
-  }
 
-  if (options.runDynamic !== false) {
-    const drives = driveChecks(
+    // Coupled 2-stage Motion Works gear mesh sweep (Cannon 16T -> Minute 48T/12L -> Hour 48T)
+    motion.set("motion-mesh", () => {
+      const minMeta = partMeta.get("minute-wheel");
+      const canS = shapeById.get("cannon-pinion");
+      const minS = shapeById.get("minute-wheel");
+      const hrS = shapeById.get("hour-wheel");
+      const stepCan = (2 * Math.PI) / 16;
+      let maxDialOverlap = 0;
+      let minDialDist = Infinity;
+      for (let i = 1; i <= 4; i++) {
+        const dCan = (stepCan * i) / 4;
+        const dMin = -dCan / 3.0;
+        const dHr = dCan / 12.0;
+        const canR = rotateShapeAroundZ(oc, canS, 0, 0, dCan);
+        const minR = rotateShapeAroundZ(
+          oc,
+          minS,
+          minMeta.pivotX,
+          minMeta.pivotY,
+          dMin,
+        );
+        const hrR = rotateShapeAroundZ(oc, hrS, 0, 0, dHr);
+        for (const [a, b] of [
+          [canR, minR],
+          [minR, hrR],
+        ]) {
+          const m = measurePair(oc, a, b, false);
+          minDialDist = Math.min(minDialDist, m.minDistanceMm);
+          maxDialOverlap = Math.max(maxDialOverlap, m.overlapVolumeMm3);
+        }
+      }
+      const dialMeshOk = maxDialOverlap <= 0.005;
+      return {
+        id: "motion-mesh",
+        name: "10 · Motion works gear mesh",
+        phase: "16:48 · 12:48",
+        escapeForkDistanceMm: minDialDist,
+        escapeForkOverlapMm3: maxDialOverlap,
+        forkBalanceDistanceMm: minDialDist,
+        forkBalanceOverlapMm3: 0,
+        status: dialMeshOk ? "pass" : "fail",
+        note: dialMeshOk
+          ? `Both motion-works meshes clear over full pitch (max ${maxDialOverlap.toFixed(5)} mm³)`
+          : `Motion-works gear mesh interference (${maxDialOverlap.toFixed(5)} mm³)`,
+      };
+    });
+    motion.set("collet-seat", () => {
+      const collet = memberOf("collet");
+      const journal = measurePair(oc, collet, memberOf("staff"), false);
+      const terminal = measurePair(oc, collet, memberOf("hairspring"), false);
+      const captured = [journal, terminal].every(
+        (m) => m.minDistanceMm < 1e-5 && m.overlapVolumeMm3 < 1e-8,
+      );
+      return {
+        id: "collet-seat",
+        name: "Balance · split collet",
+        phase: "Staff and inner terminal",
+        status: captured ? "pass" : "fail",
+        escapeForkDistanceMm: journal.minDistanceMm,
+        escapeForkOverlapMm3: journal.overlapVolumeMm3,
+        forkBalanceDistanceMm: terminal.minDistanceMm,
+        forkBalanceOverlapMm3: terminal.overlapVolumeMm3,
+        note: captured
+          ? "Collet touches staff and inner ribbon without overlap"
+          : "Collet gap or solid interference",
+      };
+    });
+    const contact = {
       oc,
-      assembly,
-      partMeta,
-      shapeById,
-      measurePair,
-      options.progress,
-      buildSigned,
-      derive,
-    );
-    for (const [id, check] of drives) motion.set(id, check);
+      parts: partMeta,
+      shapes: shapeById,
+      build: buildSigned,
+      rotate: rotateShapeAroundZ,
+      measure: measurePair,
+    };
+    motion.set("click-unwind-lock", () => clickCheck(contact));
+    motion.set("upper-diashock", () => checkKeeper(contact, true));
+    motion.set("lower-diashock", () => checkKeeper(contact, false));
   }
-  // Coupled 3-stage Going Train gear mesh sweep (Barrel 84T → Center 12L/80T → Third 10L/60T → Fourth 8L)
-  motion.set("train-pitch", () => {
-    const barMeta = partMeta.get("barrel-complete");
-    const thMeta = partMeta.get("third-wheel");
-    const barS = shapeById.get("barrel-complete");
-    const cenS = shapeById.get("center-wheel");
-    const thS = shapeById.get("third-wheel");
-    const f4S = shapeById.get("fourth-wheel");
-    const stepCenter = (2 * Math.PI) / 80;
-    let maxTrainOverlap = 0;
-    let minTrainDist = Infinity;
-    for (let i = 1; i <= 4; i++) {
-      const dCenter = (stepCenter * i) / 4;
-      const dBarrel = -dCenter / 7.0;
-      const dThird = -dCenter * 8.0;
-      const dFourth = dCenter * 60.0;
-      const barR = rotateShapeAroundZ(
-        oc,
-        barS,
-        barMeta.pivotX,
-        barMeta.pivotY,
-        dBarrel,
-      );
-      const cenR = rotateShapeAroundZ(oc, cenS, 0, 0, dCenter);
-      const thR = rotateShapeAroundZ(
-        oc,
-        thS,
-        thMeta.pivotX,
-        thMeta.pivotY,
-        dThird,
-      );
-      const f4R = rotateShapeAroundZ(oc, f4S, 0, 0, dFourth);
-      for (const [a, b] of [
-        [barR, cenR],
-        [cenR, thR],
-        [thR, f4R],
-      ]) {
-        const m = measurePair(oc, a, b, false);
-        minTrainDist = Math.min(minTrainDist, m.minDistanceMm);
-        maxTrainOverlap = Math.max(maxTrainOverlap, m.overlapVolumeMm3);
-      }
-    }
-    const trainOk = maxTrainOverlap <= 0.005;
-    return {
-      id: "train-pitch",
-      name: "9 · Going train coupled pitch",
-      phase: "84:12 · 80:10 · 60:8",
-      escapeForkDistanceMm: minTrainDist,
-      escapeForkOverlapMm3: maxTrainOverlap,
-      forkBalanceDistanceMm: minTrainDist,
-      forkBalanceOverlapMm3: 0,
-      status: trainOk ? "pass" : "fail",
-      note: trainOk
-        ? `Coupled 3-stage pitch sweep clear (max overlap ${maxTrainOverlap.toFixed(5)} mm³)`
-        : `Going train tooth jam detected (${maxTrainOverlap.toFixed(5)} mm³)`,
-    };
-  });
-
-  // Coupled 2-stage Motion Works gear mesh sweep (Cannon 16T -> Minute 48T/12L -> Hour 48T)
-  motion.set("motion-mesh", () => {
-    const minMeta = partMeta.get("minute-wheel");
-    const canS = shapeById.get("cannon-pinion");
-    const minS = shapeById.get("minute-wheel");
-    const hrS = shapeById.get("hour-wheel");
-    const stepCan = (2 * Math.PI) / 16;
-    let maxDialOverlap = 0;
-    let minDialDist = Infinity;
-    for (let i = 1; i <= 4; i++) {
-      const dCan = (stepCan * i) / 4;
-      const dMin = -dCan / 3.0;
-      const dHr = dCan / 12.0;
-      const canR = rotateShapeAroundZ(oc, canS, 0, 0, dCan);
-      const minR = rotateShapeAroundZ(
-        oc,
-        minS,
-        minMeta.pivotX,
-        minMeta.pivotY,
-        dMin,
-      );
-      const hrR = rotateShapeAroundZ(oc, hrS, 0, 0, dHr);
-      for (const [a, b] of [
-        [canR, minR],
-        [minR, hrR],
-      ]) {
-        const m = measurePair(oc, a, b, false);
-        minDialDist = Math.min(minDialDist, m.minDistanceMm);
-        maxDialOverlap = Math.max(maxDialOverlap, m.overlapVolumeMm3);
-      }
-    }
-    const dialMeshOk = maxDialOverlap <= 0.005;
-    return {
-      id: "motion-mesh",
-      name: "10 · Motion works gear mesh",
-      phase: "16:48 · 12:48",
-      escapeForkDistanceMm: minDialDist,
-      escapeForkOverlapMm3: maxDialOverlap,
-      forkBalanceDistanceMm: minDialDist,
-      forkBalanceOverlapMm3: 0,
-      status: dialMeshOk ? "pass" : "fail",
-      note: dialMeshOk
-        ? `Both motion-works meshes clear over full pitch (max ${maxDialOverlap.toFixed(5)} mm³)`
-        : `Motion-works gear mesh interference (${maxDialOverlap.toFixed(5)} mm³)`,
-    };
-  });
-  motion.set("collet-seat", () => {
-    const collet = memberOf("collet");
-    const journal = measurePair(oc, collet, memberOf("staff"), false);
-    const terminal = measurePair(oc, collet, memberOf("hairspring"), false);
-    const captured = [journal, terminal].every(
-      (m) => m.minDistanceMm < 1e-5 && m.overlapVolumeMm3 < 1e-8,
-    );
-    return {
-      id: "collet-seat",
-      name: "Balance · split collet",
-      phase: "Staff and inner terminal",
-      status: captured ? "pass" : "fail",
-      escapeForkDistanceMm: journal.minDistanceMm,
-      escapeForkOverlapMm3: journal.overlapVolumeMm3,
-      forkBalanceDistanceMm: terminal.minDistanceMm,
-      forkBalanceOverlapMm3: terminal.overlapVolumeMm3,
-      note: captured
-        ? "Collet touches staff and inner ribbon without overlap"
-        : "Collet gap or solid interference",
-    };
-  });
-  const contact = {
-    oc,
-    parts: partMeta,
-    shapes: shapeById,
-    build: buildSigned,
-    rotate: rotateShapeAroundZ,
-    measure: measurePair,
-  };
-  motion.set("click-unwind-lock", () => clickCheck(contact));
-  motion.set("upper-diashock", () => checkKeeper(contact, true));
-  motion.set("lower-diashock", () => checkKeeper(contact, false));
 
   return {
     motion,
@@ -1230,8 +1235,12 @@ export async function verifyAssembly(oc, assembly, options = {}) {
     });
   }
 
-  // Level 5: Dynamic escapement cycle verification
-  if (runDynamic) {
+  const isMechanical =
+    (assembly.dynamicPoses?.length ?? 0) > 0 ||
+    (assembly.drivePoses?.length ?? 0) > 0;
+
+  // Level 5: Dynamic escapement cycle verification (mechanical calibers)
+  if (runDynamic && isMechanical) {
     const missing = requiredPoses.filter(
       (id) => !poseReports.some((p) => p.id === id),
     );
@@ -1241,12 +1250,14 @@ export async function verifyAssembly(oc, assembly, options = {}) {
 
   // Summarize all 6 levels
   const l1Pass = partReports.every((p) => p.valid);
-  const l2Pass =
-    posts.length === projections.size &&
-    outsideGaps.length === caseFittings.size &&
-    outsideGaps.every((g) => g.distance >= 0.25 && g.distance < 10) &&
-    stackReports.every((s) => s.status === "pass") &&
-    totalHeightMm <= assembly.maxHeightMm;
+  const l2Pass = isMechanical
+    ? posts.length === projections.size &&
+      outsideGaps.length === caseFittings.size &&
+      outsideGaps.every((g) => g.distance >= 0.25 && g.distance < 10) &&
+      stackReports.every((s) => s.status === "pass") &&
+      totalHeightMm <= assembly.maxHeightMm
+    : stackReports.every((s) => s.status === "pass") &&
+      totalHeightMm <= assembly.maxHeightMm;
   const matingPairs = pairReports.filter(
     (p) => p.ruleType === "running-clearance" || p.ruleType === "fixed-joint",
   );
@@ -1260,19 +1271,21 @@ export async function verifyAssembly(oc, assembly, options = {}) {
   const l4Pass = staticPairs.every((p) => p.status === "pass");
   const l5Status = !runDynamic
     ? "unknown"
-    : poseReports.every((p) => p.status === "pass")
+    : !isMechanical || poseReports.every((p) => p.status === "pass")
       ? "pass"
       : "fail";
-  const requiredBehavior = [
-    "reserve",
-    "capacity-cap",
-    "torque",
-    "stall-restart",
-    "friction",
-    "impulse",
-    "rate-trim",
-    "manual-wind",
-  ];
+  const requiredBehavior = isMechanical
+    ? [
+        "reserve",
+        "capacity-cap",
+        "torque",
+        "stall-restart",
+        "friction",
+        "impulse",
+        "rate-trim",
+        "manual-wind",
+      ]
+    : [];
   const failedBehavior = requiredBehavior.filter(
     (name) => assembly.behaviorChecks?.[name] !== true,
   );

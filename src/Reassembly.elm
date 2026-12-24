@@ -37,6 +37,7 @@ type Checkpoint
     = NoCheckpoint
     | KeylessDetent
     | WindTrain
+    | AcReset
 
 
 type alias Step =

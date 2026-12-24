@@ -159,12 +159,16 @@ export async function validateBundle(
   const expected = await source;
   if (key !== nominalKey || (expected !== null && bundle.source !== expected))
     throw new Error("CAD definitions changed");
+  const isMechanical =
+    (assembly.dynamicPoses?.length ?? 0) > 0 ||
+    (assembly.drivePoses?.length ?? 0) > 0;
   if (
     report.levels.length !== 6 ||
     report.levels.some((level) => level.status !== "pass") ||
-    !requiredPoses.every((id) =>
-      report.poses.some((p) => p.id === id && p.status === "pass"),
-    )
+    (isMechanical &&
+      !requiredPoses.every((id) =>
+        report.poses.some((p) => p.id === id && p.status === "pass"),
+      ))
   )
     throw new Error("Incomplete CAD verification");
   const ids = new Set(assembly.parts.map((p) => p.id));

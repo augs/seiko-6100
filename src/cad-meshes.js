@@ -233,17 +233,19 @@ function flexReturn(mesh, rig, motions) {
 // Bend the sprung pieces in place. Returns false for rigid pieces.
 export function deformPiece(mesh, origin, motions, rig, springPack) {
   const { cadId: id, role } = mesh.userData;
-  if (id === "yoke") flexReturn(mesh, rig, motions);
-  else if (role === "mainspring") packRibbon(mesh, origin, springPack);
+  if (id === "yoke" && rig) flexReturn(mesh, rig, motions);
+  else if (role === "mainspring" && springPack)
+    packRibbon(mesh, origin, springPack);
   else return false;
   return true;
 }
 
 // The click blade runs from its pivot to the tip that rides the ratchet.
 export function clickBlade(parts, origin) {
-  const [x, y] = parts
-    .find((p) => p.id === "click-assembly")
-    .datums.find((d) => d.name === "click-tip").position;
+  const click = parts.find((p) => p.id === "click-assembly");
+  const tip = click?.datums?.find((d) => d.name === "click-tip");
+  if (!tip) return { angle: 0, length: 1 };
+  const [x, y] = tip.position;
   return {
     angle: Math.atan2(y - origin.y, x - origin.x),
     length: Math.hypot(x - origin.x, y - origin.y),
@@ -266,10 +268,9 @@ export class CadMeshes {
     this.returns = returnRig(world.cad.parts);
     this.named = named;
     this.entries = [];
-    this.cycle = ratchetCycle(
-      world.cad.parts.find((p) => p.id === "click-assembly"),
-      world.cad.parts.find((p) => p.id === "ratchet-wheel"),
-    );
+    const click = world.cad.parts.find((p) => p.id === "click-assembly");
+    const ratchet = world.cad.parts.find((p) => p.id === "ratchet-wheel");
+    this.cycle = click && ratchet ? ratchetCycle(click, ratchet) : null;
     this.pieces = new Map();
     for (const [id, part] of Object.entries(bundle.meshes)) {
       for (const piece of part.submeshes ?? [part]) {
@@ -384,7 +385,7 @@ export class CadMeshes {
       const joint = motions[role] ?? motions[id];
       if (joint) poseJoint(pivot, origin, joint);
     }
-    if (this.blade) {
+    if (this.blade && this.cycle) {
       const { mesh, origin, angle, length } = this.blade;
       const lift = windingLift(this.cycle, ratchetMotion?.radians ?? 0);
       bendClick(mesh, lift, origin, angle, length);

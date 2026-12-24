@@ -55,6 +55,7 @@ type Action
     = NoAction
     | PullToTime
     | LetDownSpring
+    | DisconnectCell
 
 
 type alias Beacon =

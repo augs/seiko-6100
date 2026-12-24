@@ -1,4 +1,4 @@
-module CadScene exposing (assembly, barrel, bench, escapement, layers, motion, motionFor, nominal)
+module CadScene exposing (assembly, barrel, bench, escapement, layers, motion, motionFor, nominal, quartzMotion)
 
 import Cad
 import CadDrive
@@ -187,3 +187,22 @@ motionFor hasAuto sample input state =
 motion : Lever.Sample -> Winding.State -> Crown.State -> E.Value
 motion =
     motionFor False
+
+
+quartzMotion : Float -> Float -> E.Value
+quartzMotion clock pulses =
+    let
+        tauVal =
+            2 * pi
+    in
+    Cad.encodeDrivePose
+        { id = "quartz-step"
+        , motions =
+            [ CadDrive.turn "a710-rotor" (pi * pulses)
+            , CadDrive.turn "a710-fifth" (-tauVal * pulses / 10)
+            , CadDrive.turn "a710-fourth" (tauVal * pulses / 60)
+            , CadDrive.turn "a710-third" (-tauVal * pulses / 450)
+            , CadDrive.turn "a710-cannon-pinion" (-tauVal * clock / 3600)
+            , CadDrive.turn "a710-hour-wheel" (-tauVal * clock / 43200)
+            ]
+        }

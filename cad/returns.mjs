@@ -1,16 +1,17 @@
 // Yoke flexure in the keyless works. These are prescribed deflections, not force laws.
 export function returnRig(parts) {
   const part = (id) => parts.find((p) => p.id === id);
-  const [ux, uy] = part("winding-stem").datums.find(
-    (d) => d.name === "stem-axis",
-  ).direction;
+  const stem = part("winding-stem");
+  const axis = stem?.datums?.find((d) => d.name === "stem-axis");
+  if (!axis) return null;
+  const [ux, uy] = axis.direction;
   return { ux, uy, long: part("setting-lever"), yoke: part("yoke") };
 }
 
 export function bendReturn(rig, role, angle, x, y) {
-  if (!angle) return [x, y];
+  if (!angle || !rig) return [x, y];
   const { ux, uy } = rig;
-  if (role === "yoke") {
+  if (role === "yoke" && rig.yoke) {
     const { x: cx, y: cy } = rig.yoke.solid.solid.tools[0];
     const [u, v] = yokePoint(cx, cy, angle, x * ux + y * uy, y * ux - x * uy);
     return [u * ux - v * uy, u * uy + v * ux];

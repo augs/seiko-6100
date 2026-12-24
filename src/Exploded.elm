@@ -85,6 +85,8 @@ type Msg
     | SetOilFilter Lubrication.Filter
     | WindTurn
     | LetDownMainspring
+    | DisconnectPowerCell
+    | TriggerAcReset
 
 
 initial : State
@@ -843,6 +845,10 @@ disassemblyView spec elapsed crown s =
                     div [ class "checkpoint-box" ]
                         [ button [ class "danger-btn", onClick LetDownMainspring ] [ text "Let down mainspring to 0% reserve" ] ]
 
+                Disassembly.DisconnectCell ->
+                    div [ class "checkpoint-box" ]
+                        [ button [ class "danger-btn", onClick DisconnectPowerCell ] [ text "Disconnect MT920 cell (power off)" ] ]
+
         stepRow step =
             let
                 checked =
@@ -993,6 +999,10 @@ reassemblyView spec elapsed crown s =
                                 )
                             ]
                         ]
+
+                AcReset ->
+                    div [ class "checkpoint-box" ]
+                        [ button [ class "gold", onClick TriggerAcReset ] [ text "Trigger AC All-Reset & start 1 Hz step" ] ]
 
         stepRow step =
             let

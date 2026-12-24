@@ -72,23 +72,66 @@ poseFor spec physics input crown =
 
         clock =
             display.clock
-
-        -- Non-hacking: sweep seconds sits on the fourth wheel, decoupled from cannon-pinion time setting.
-        trainClock =
-            clock - crown.time
-
-        angles =
-            [ ( "hours", -clock * tau / 43200 )
-            , ( "minutes", -clock * tau / 3600 )
-            , ( "seconds", -trainClock * tau / 60 )
-            ]
     in
-    E.object
-        [ ( "cad", CadScene.motionFor spec.capabilities.hasAutoWinding regulator input crown )
-        , ( "angles", E.object (List.map (Tuple.mapSecond E.float) angles) )
-        , ( "springPack", springPack (physics.reserve / Dynamics.capacity) )
-        , ( "visibility", E.object [ ( "dial", E.bool (crown.cover == Crown.Dial) ), ( "pointers", E.bool (crown.cover == Crown.Dial) ) ] )
-        ]
+    case spec.drive of
+        Caliber.Quartz q ->
+            let
+                interval =
+                    max 0.1 q.stepIntervalSec
+
+                rawSteps =
+                    clock / interval
+
+                whole =
+                    toFloat (floor rawSteps)
+
+                frac =
+                    rawSteps - whole
+
+                -- Crisp 45 ms Lavet stepping pulse transition once per interval
+                snap =
+                    clamp 0 1 (frac / 0.045)
+
+                easedSnap =
+                    snap * snap * (3 - 2 * snap)
+
+                pulses =
+                    whole + easedSnap
+
+                steppedSec =
+                    pulses * interval
+
+                angles =
+                    [ ( "hours", -clock * tau / 43200 )
+                    , ( "minutes", -clock * tau / 3600 )
+                    , ( "seconds", -steppedSec * tau / 60 )
+                    ]
+            in
+            E.object
+                [ ( "cad", CadScene.quartzMotion clock pulses )
+                , ( "angles", E.object (List.map (Tuple.mapSecond E.float) angles) )
+                , ( "springPack", E.null )
+                , ( "visibility", E.object [ ( "dial", E.bool (crown.cover == Crown.Dial) ), ( "pointers", E.bool (crown.cover == Crown.Dial) ) ] )
+                ]
+
+        Caliber.Mechanical _ ->
+            let
+                -- Non-hacking: sweep seconds sits on the fourth wheel, decoupled from cannon-pinion time setting.
+                trainClock =
+                    clock - crown.time
+
+                angles =
+                    [ ( "hours", -clock * tau / 43200 )
+                    , ( "minutes", -clock * tau / 3600 )
+                    , ( "seconds", -trainClock * tau / 60 )
+                    ]
+            in
+            E.object
+                [ ( "cad", CadScene.motionFor spec.capabilities.hasAutoWinding regulator input crown )
+                , ( "angles", E.object (List.map (Tuple.mapSecond E.float) angles) )
+                , ( "springPack", springPack (physics.reserve / Dynamics.capacity) )
+                , ( "visibility", E.object [ ( "dial", E.bool (crown.cover == Crown.Dial) ), ( "pointers", E.bool (crown.cover == Crown.Dial) ) ] )
+                ]
 
 
 pose : Profile -> Dynamics.State -> Winding.State -> Crown.State -> Node

@@ -75,6 +75,14 @@ header {
   height: auto;
   display: block;
 }
+.brand-text {
+  font-family: "Jost Variable", sans-serif;
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: 0.14em;
+  color: #f3f4f6;
+  text-transform: uppercase;
+}
 .facts {
   color: #a3aab5;
   font-size: 12px;

@@ -8,6 +8,7 @@ module Caliber exposing
     , byId
     , catalogueGet
     , catalogueNumbers
+    , citizenA710G
     , default
     , driveSummary
     , nextStep
@@ -28,6 +29,7 @@ Lubrication / Reassembly service studio.
 import Cad
 import CadScene
 import Caliber6106A
+import CaliberCitizenA710
 import Catalogue
 import Disassembly
 import Geometry exposing (Node)
@@ -241,10 +243,67 @@ seiko6106A =
     }
 
 
+citizenA710G : Spec
+citizenA710G =
+    let
+        p =
+            Profile "Citizen A710G" 25.6 4.1 3600 9
+    in
+    { id = "citizen-a710g"
+    , brand = "CITIZEN"
+    , code = "A710G"
+    , subtitle = "Eco-Drive Solar Quartz · 9 Jewels · Dual-Time Jumping Hour · Date"
+    , badge = "Eco-Drive · 9J"
+    , drive =
+        Quartz
+            { freqHz = 32768
+            , powerSource = "Eco-Drive Solar · MT920 (295-40/56)"
+            , stepIntervalSec = 1.0
+            }
+    , profile = p
+    , capabilities =
+        { hasEscapementBench = False
+        , hasGearMeshing = False
+        , hasCadVerify = True
+        , hasAutoWinding = False
+        , hasDayDate = False
+        , hasHacking = True
+        , isQuartz = True
+        }
+    , bundleBase = "./calibers/citizen-a710g/cad-nominal"
+    , parts =
+        [ PartGroup "all" "Boxes" "Full movement" 1 ""
+        , PartGroup "pointers" "Watch" "Hands" 2 "Hour, minute, and 1 Hz stepping sweep second hands; second hand halts at crown click 2."
+        , PartGroup "dial" "CircleDot" "Translucent dial" 2 "Light-transmitting Eco-Drive dial with date window feeding solar energy to the 310 photovoltaic cell beneath."
+        , PartGroup "solar" "Aperture" "Solar cell (Eco-Drive)" 2 "Photovoltaic solar cell (310), stud pin (107-961), and twin spring contacts (902-248) feeding the MT920 secondary cell."
+        , PartGroup "calendar" "CalendarDays" "Date & dual-time jumping hour" 2 "Date dial guard (293-107), date dial (108), jumper (109-63), hour wheel (075-468), and dual-time jumping-hour wheels (087-172/178/179) for click-1 local-hour jumping."
+        , PartGroup "stem" "SlidersHorizontal" "Keyless & motion works" 2 "3-position setting stem (065-491, 0.7Ø): run, click 1 independent jumping hour, click 2 time set with electronic hacking; cannon pinion (028-276) and minute train."
+        , PartGroup "main-plate" "CircleDot" "Main plate (750-C48)" 3 "25.60 mm Eco-Drive chassis with 9 jewel bearings, MT920 cell pocket, and permalloy stator cavity."
+        , PartGroup "power" "Disc3" "MT920 secondary battery" 3 "Rechargeable titanium-lithium secondary cell 295-40 / 295-56 (MT920) over 233-479 insulator — always disconnect first with plastic tweezers."
+        , PartGroup "electronics" "Layers" "Circuit block & shield" 3 "720-390 engraved metal shield plate (5× 929-56 screws), 279-B14 electronic circuit unit (32,768 Hz crystal, IC, AC reset pad), and 226-437 perimeter insulating ring."
+        , PartGroup "motor" "Orbit" "Lavet stepping motor" 3 "246-173 fine-wire copper coil unit, 190-163 permalloy stator yoke, and 285-188 2-pole magnetic stepping rotor advancing 180° once per second."
+        , PartGroup "train" "Cog" "Step-down gear train" 3 "701-C30 nine-jewel train bridge with 4th wheel strap (903-183), minus lead (903-184), and ultra-low-torque fifth (084-72), fourth (023-317), and third (017-153) wheels."
+        ]
+    , dialOrder = [ "all", "pointers", "dial", "solar", "calendar", "stem", "main-plate" ]
+    , backOrder = [ "all", "power", "electronics", "motor", "train", "stem", "main-plate" ]
+    , catalogue = CaliberCitizenA710.catalogue
+    , disassemblyPhases = CaliberCitizenA710.disassemblyPhases
+    , disassemblySteps = CaliberCitizenA710.disassemblySteps
+    , reassemblyPhases = CaliberCitizenA710.reassemblyPhases
+    , reassemblySteps = CaliberCitizenA710.reassemblySteps
+    , lubricationPoints = CaliberCitizenA710.lubricationPoints
+    , cadLayers = CaliberCitizenA710.layers
+    , cadAssembly = CaliberCitizenA710.assembly
+    , cadAssemblyJson = Cad.encodeAssembly CaliberCitizenA710.assembly
+    , pigment = CaliberCitizenA710.pigment
+    }
+
+
 all : List Spec
 all =
     [ seiko6100A
     , seiko6106A
+    , citizenA710G
     ]
 
 

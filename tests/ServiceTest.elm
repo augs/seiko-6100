@@ -227,16 +227,19 @@ suite =
                     , \_ -> Expect.equal Disassembly.stepCount (Disassembly.completedCount handedOff.disassemblyChecked)
                     ]
                     ()
-        , test "Caliber registry exposes both Seiko 6100A and 6106A with unique IDs and valid lookups" <|
+        , test "Caliber registry exposes Seiko 6100A, 6106A, and Citizen A710G with unique IDs and valid lookups" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal [ "seiko-6100a", "seiko-6106a" ] (List.map .id Caliber.all)
+                    [ \_ -> Expect.equal [ "seiko-6100a", "seiko-6106a", "citizen-a710g" ] (List.map .id Caliber.all)
                     , \_ -> Expect.equal "seiko-6106a" (Caliber.byId "6106A").id
+                    , \_ -> Expect.equal "citizen-a710g" (Caliber.byId "A710G").id
                     , \_ -> Expect.equal "seiko-6100a" (Caliber.byId "unknown").id
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasAutoWinding
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasDayDate
                     , \_ -> Expect.equal True Caliber.seiko6106A.capabilities.hasHacking
                     , \_ -> Expect.equal False Caliber.seiko6100A.capabilities.hasAutoWinding
+                    , \_ -> Expect.equal True Caliber.citizenA710G.capabilities.isQuartz
+                    , \_ -> Expect.equal False Caliber.citizenA710G.capabilities.hasEscapementBench
                     ]
                     ()
         , test "every registered caliber has 100% part coverage in disassembly & reassembly and valid oil spot references" <|
@@ -307,6 +310,66 @@ suite =
                     , \_ -> Expect.equal True (stepOf 26 < stepOf 27)
                     , \_ -> Expect.equal True (stepOf 27 < stepOf 40)
                     , \_ -> Expect.equal True (stepOf 5 < stepOf 8)
+                    ]
+                    ()
+        , test "Citizen A710G enforces MT920 disconnect first, ESD beacons, dry electronics zones, and AC All-Reset checkpoint" <|
+            \_ ->
+                let
+                    spec =
+                        Caliber.citizenA710G
+
+                    stepOf cadStep =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> List.member cadStep s.activeCadSteps)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    disconnectId =
+                        spec.disassemblySteps
+                            |> List.filter (\s -> s.action == Disassembly.DisconnectCell)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 999
+
+                    hasEsdBeacon =
+                        spec.disassemblySteps
+                            |> List.concatMap .beacons
+                            |> List.any (\b -> b.risk == Disassembly.EsdHazard)
+
+                    hasAcReset =
+                        List.any (\s -> s.checkpoint == Reassembly.AcReset) spec.reassemblySteps
+
+                    isDry id =
+                        Lubrication.byIdIn spec.lubricationPoints id
+                            |> Maybe.map (\sp -> sp.oil == Dry)
+                            |> Maybe.withDefault False
+
+                    totalDis =
+                        List.length spec.disassemblySteps
+
+                    atEnd =
+                        Exploded.initial
+                            |> Exploded.withDisassemblyChecklistFor spec (List.range 1 (totalDis - 1))
+                            |> Exploded.updateFor spec (Exploded.Choose Exploded.Disassembly)
+
+                    handedOff =
+                        Exploded.updateFor spec Exploded.CompleteDisassemblyAndNext atEnd
+                in
+                Expect.all
+                    [ \_ -> Expect.equal 1 disconnectId
+                    , \_ -> Expect.equal True (disconnectId < stepOf 28)
+                    , \_ -> Expect.equal True (disconnectId < stepOf 31)
+                    , \_ -> Expect.equal True (stepOf 27 < stepOf 28)
+                    , \_ -> Expect.equal True (stepOf 38 < stepOf 35)
+                    , \_ -> Expect.equal True hasEsdBeacon
+                    , \_ -> Expect.equal True hasAcReset
+                    , \_ -> Expect.equal True (isDry "a710-dry-coil")
+                    , \_ -> Expect.equal True (isDry "a710-dry-pcb")
+                    , \_ -> Expect.equal True (isDry "a710-dry-stator")
+                    , \_ -> Expect.equal True (isDry "a710-dry-solar")
+                    , \_ -> Expect.equal Exploded.Reassembly handedOff.mode
+                    , \_ -> Expect.equal 1 handedOff.reassemblyStep
                     ]
                     ()
         , test "Exploded multi-caliber checklist handoff works for Seiko 6106A" <|

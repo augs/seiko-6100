@@ -724,6 +724,12 @@ update msg m =
                 Exploded.LetDownMainspring ->
                     done { m | physics = Dynamics.wind -Dynamics.capacity m.physics }
 
+                Exploded.DisconnectPowerCell ->
+                    done { m | playing = False }
+
+                Exploded.TriggerAcReset ->
+                    done { m | playing = True, physics = Dynamics.nudge (Dynamics.wind Dynamics.capacity m.physics) }
+
                 Exploded.Choose mode ->
                     let
                         manual =
