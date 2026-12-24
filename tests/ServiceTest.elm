@@ -1,6 +1,7 @@
 module ServiceTest exposing (suite)
 
 import Catalogue
+import Disassembly
 import Expect
 import Exploded
 import Lubrication exposing (Filter(..), Oil(..), Side(..))
@@ -17,9 +18,17 @@ stepIndexOf cadStep =
         |> Maybe.map .id
 
 
+disassemblyIndexOf : Int -> Maybe Int
+disassemblyIndexOf cadStep =
+    Disassembly.allSteps
+        |> List.filter (\s -> List.member cadStep s.activeCadSteps)
+        |> List.head
+        |> Maybe.map .id
+
+
 suite : Test
 suite =
-    describe "Seiko 6100A Reassembly Checklist & Lubrication Guide"
+    describe "Seiko 6100A Service Checklists (Disassembly, Reassembly & Lubrication)"
         [ test "reassembly steps are numbered contiguously 1..23 across all 7 phases" <|
             \_ ->
                 Expect.all
@@ -142,6 +151,79 @@ suite =
                 Expect.all
                     [ \_ -> Expect.within (Expect.Absolute 0.001) pi yDial
                     , \_ -> Expect.lessThan 0.5 (abs yTrain)
+                    ]
+                    ()
+        , test "disassembly steps are numbered contiguously 1..20 across all 6 phases and cover every part once" <|
+            \_ ->
+                let
+                    assigned =
+                        Disassembly.allSteps
+                            |> List.concatMap .activeCadSteps
+                            |> List.sort
+
+                    expected =
+                        (0 :: Catalogue.numbers) |> List.sort
+                in
+                Expect.all
+                    [ \_ ->
+                        Disassembly.allSteps
+                            |> List.map .id
+                            |> Expect.equal (List.range 1 Disassembly.stepCount)
+                    , \_ ->
+                        Disassembly.phases
+                            |> List.map .index
+                            |> Expect.equal [ 1, 2, 3, 4, 5, 6 ]
+                    , \_ -> Expect.equal expected assigned
+                    ]
+                    ()
+        , test "disassembly lets down mainspring BEFORE pallet removal and respects teardown order" <|
+            \_ ->
+                let
+                    before a b =
+                        case ( disassemblyIndexOf a, disassemblyIndexOf b ) of
+                            ( Just i, Just j ) ->
+                                i < j
+
+                            _ ->
+                                False
+
+                    letDownStep =
+                        Disassembly.allSteps
+                            |> List.filter (\s -> s.action == Disassembly.LetDownSpring)
+                            |> List.head
+                            |> Maybe.map .id
+                            |> Maybe.withDefault 99
+
+                    palletStep =
+                        disassemblyIndexOf 34 |> Maybe.withDefault 0
+                in
+                Expect.all
+                    [ \_ -> Expect.equal True (before 1 2)
+                    , \_ -> Expect.equal True (before 2 28)
+                    , \_ -> Expect.equal True (letDownStep < palletStep)
+                    , \_ -> Expect.equal True (before 34 36)
+                    , \_ -> Expect.equal True (before 36 38)
+                    , \_ -> Expect.equal True (before 38 44)
+                    , \_ -> Expect.equal True (before 24 48)
+                    , \_ -> Expect.equal True (before 51 52)
+                    ]
+                    ()
+        , test "completing the final disassembly step hands off cleanly into Reassembly step 1" <|
+            \_ ->
+                let
+                    atEnd =
+                        Exploded.initial
+                            |> Exploded.withDisassemblyChecklist (List.range 1 (Disassembly.stepCount - 1))
+                            |> Exploded.update (Exploded.Choose Exploded.Disassembly)
+
+                    handedOff =
+                        Exploded.update Exploded.CompleteDisassemblyAndNext atEnd
+                in
+                Expect.all
+                    [ \_ -> Expect.equal Disassembly.stepCount atEnd.disassemblyStep
+                    , \_ -> Expect.equal Exploded.Reassembly handedOff.mode
+                    , \_ -> Expect.equal 1 handedOff.reassemblyStep
+                    , \_ -> Expect.equal Disassembly.stepCount (Disassembly.completedCount handedOff.disassemblyChecked)
                     ]
                     ()
         ]

@@ -205,6 +205,9 @@ port popTab : (String -> msg) -> Sub msg
 port saveChecklist : List Int -> Cmd msg
 
 
+port saveDisassemblyChecklist : List Int -> Cmd msg
+
+
 tabs =
     [ ( "Dial", "Watch", ShowDial )
     , ( "Back", "Box", Explode False )
@@ -220,7 +223,7 @@ activeTab m =
     case m.inspection of
         Assembly ->
             if m.exploded then
-                if m.viewport.exhibit.mode == Exploded.Reassembly then
+                if m.viewport.exhibit.mode == Exploded.Reassembly || m.viewport.exhibit.mode == Exploded.Disassembly then
                     "Service"
 
                 else
@@ -551,6 +554,9 @@ update msg m =
                 Exploded.WindTurn ->
                     update (Camera (Viewport.WindTurns 1)) m
 
+                Exploded.LetDownMainspring ->
+                    done { m | physics = Dynamics.wind -Dynamics.capacity m.physics }
+
                 Exploded.Choose mode ->
                     let
                         manual =
@@ -575,6 +581,18 @@ update msg m =
                 Exploded.ResetChecklist ->
                     ( { m | viewport = Viewport.reset True camera }, saveChecklist [] )
 
+                Exploded.SelectDisassemblyStep _ ->
+                    done { m | viewport = Viewport.reset True camera }
+
+                Exploded.ToggleDisassemblyCheck _ ->
+                    ( { m | viewport = camera }, saveDisassemblyChecklist (Set.toList updated.disassemblyChecked) )
+
+                Exploded.CompleteDisassemblyAndNext ->
+                    ( { m | viewport = Viewport.reset True camera }, saveDisassemblyChecklist (Set.toList updated.disassemblyChecked) )
+
+                Exploded.ResetDisassemblyChecklist ->
+                    ( { m | viewport = Viewport.reset True camera }, saveDisassemblyChecklist [] )
+
                 _ ->
                     done { m | viewport = camera }
 
@@ -593,8 +611,15 @@ update msg m =
                 v =
                     m.viewport
 
+                targetMode =
+                    if v.exhibit.mode == Exploded.Reassembly || not (Set.isEmpty v.exhibit.checkedSteps) then
+                        Exploded.Reassembly
+
+                    else
+                        Exploded.Disassembly
+
                 exhibit =
-                    Exploded.update (Exploded.Choose Exploded.Reassembly) v.exhibit
+                    Exploded.update (Exploded.Choose targetMode) v.exhibit
             in
             done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", sidebar = False, viewport = Viewport.reset True { v | exhibit = exhibit } }
 
@@ -1446,6 +1471,7 @@ subscriptions m =
 type alias Flags =
     { tab : String
     , checklist : List Int
+    , disassemblyChecklist : List Int
     }
 
 
@@ -1461,8 +1487,13 @@ main =
                     v =
                         base.viewport
 
+                    exhibit =
+                        v.exhibit
+                            |> Exploded.withChecklist flags.checklist
+                            |> Exploded.withDisassemblyChecklist flags.disassemblyChecklist
+
                     seeded =
-                        { base | viewport = { v | exhibit = Exploded.withChecklist flags.checklist v.exhibit } }
+                        { base | viewport = { v | exhibit = exhibit } }
                 in
                 ( update (RestoreTab flags.tab) seeded |> Tuple.first, refresh )
         , view = view

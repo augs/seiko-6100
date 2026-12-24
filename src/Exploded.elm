@@ -1,8 +1,9 @@
-module Exploded exposing (Mode(..), Msg(..), State, controls, frame, initial, layout, orientation, orientationFor, parts, shockScene, special, update, view, withChecklist)
+module Exploded exposing (Mode(..), Msg(..), State, controls, frame, initial, layout, orientation, orientationFor, parts, shockScene, special, update, view, withChecklist, withDisassemblyChecklist)
 
 import Catalogue
 import Crown
 import Dict
+import Disassembly
 import Geometry exposing (..)
 import Html exposing (Html, aside, button, div, input, span, text)
 import Html.Attributes as A exposing (class, classList, style)
@@ -24,6 +25,7 @@ type Mode
     | Jewel
     | Part Int
     | Reassembly
+    | Disassembly
 
 
 type alias State =
@@ -33,6 +35,8 @@ type alias State =
     , context : Bool
     , reassemblyStep : Int
     , checkedSteps : Set Int
+    , disassemblyStep : Int
+    , disassemblyChecked : Set Int
     , oilFilter : Lubrication.Filter
     }
 
@@ -48,13 +52,18 @@ type Msg
     | ToggleCheck Int
     | CompleteAndNext
     | ResetChecklist
+    | SelectDisassemblyStep Int
+    | ToggleDisassemblyCheck Int
+    | CompleteDisassemblyAndNext
+    | ResetDisassemblyChecklist
     | SetOilFilter Lubrication.Filter
     | WindTurn
+    | LetDownMainspring
 
 
 initial : State
 initial =
-    State Stack 0.88 False False 1 Set.empty StepOnly
+    State Stack 0.88 False False 1 Set.empty 1 Set.empty StepOnly
 
 
 withChecklist : List Int -> State -> State
@@ -73,6 +82,24 @@ withChecklist items s =
                 |> Maybe.withDefault Reassembly.stepCount
     in
     { s | checkedSteps = valid, reassemblyStep = firstUnchecked }
+
+
+withDisassemblyChecklist : List Int -> State -> State
+withDisassemblyChecklist items s =
+    let
+        valid =
+            items
+                |> List.filter (\n -> n >= 1 && n <= Disassembly.stepCount)
+                |> Set.fromList
+
+        firstUnchecked =
+            Disassembly.allSteps
+                |> List.filter (\step -> not (Set.member step.id valid))
+                |> List.head
+                |> Maybe.map .id
+                |> Maybe.withDefault Disassembly.stepCount
+    in
+    { s | disassemblyChecked = valid, disassemblyStep = firstUnchecked }
 
 
 update : Msg -> State -> State
@@ -98,10 +125,13 @@ update event s =
                         Reassembly ->
                             0.35
 
+                        Disassembly ->
+                            0.45
+
                         _ ->
                             0
                 , diagram =
-                    if m == Jewel || m == Reassembly then
+                    if m == Jewel || m == Reassembly || m == Disassembly then
                         False
 
                     else
@@ -161,6 +191,57 @@ update event s =
                 , diagram = False
             }
 
+        SelectDisassemblyStep n ->
+            { s
+                | mode = Disassembly
+                , disassemblyStep = clamp 1 Disassembly.stepCount n
+                , amount = 0.45
+                , diagram = False
+            }
+
+        ToggleDisassemblyCheck n ->
+            let
+                nextChecked =
+                    if Set.member n s.disassemblyChecked then
+                        Set.remove n s.disassemblyChecked
+
+                    else
+                        Set.insert n s.disassemblyChecked
+            in
+            { s | disassemblyChecked = nextChecked }
+
+        CompleteDisassemblyAndNext ->
+            let
+                nextChecked =
+                    Set.insert s.disassemblyStep s.disassemblyChecked
+            in
+            if s.disassemblyStep >= Disassembly.stepCount then
+                { s
+                    | mode = Reassembly
+                    , disassemblyChecked = nextChecked
+                    , reassemblyStep = 1
+                    , amount = 0.35
+                    , diagram = False
+                }
+
+            else
+                { s
+                    | mode = Disassembly
+                    , disassemblyChecked = nextChecked
+                    , disassemblyStep = s.disassemblyStep + 1
+                    , amount = 0.45
+                    , diagram = False
+                }
+
+        ResetDisassemblyChecklist ->
+            { s
+                | mode = Disassembly
+                , disassemblyChecked = Set.empty
+                , disassemblyStep = 1
+                , amount = 0.45
+                , diagram = False
+            }
+
         SetOilFilter filter ->
             { s | oilFilter = filter }
 
@@ -199,17 +280,27 @@ orientation mode =
         Reassembly ->
             ( -0.42, -0.16, 0 )
 
+        Disassembly ->
+            ( -0.32, pi, 0 )
+
 
 orientationFor : State -> ( Float, Float, Float )
 orientationFor s =
-    case s.mode of
-        Reassembly ->
-            case (Reassembly.stepAt s.reassemblyStep).side of
+    let
+        forSide side =
+            case side of
                 DialSide ->
                     ( -0.32, pi, 0 )
 
                 TrainSide ->
                     ( -0.42, -0.16, 0 )
+    in
+    case s.mode of
+        Reassembly ->
+            forSide (Reassembly.stepAt s.reassemblyStep).side
+
+        Disassembly ->
+            forSide (Disassembly.stepAt s.disassemblyStep).side
 
         other ->
             orientation other
@@ -266,6 +357,9 @@ parts mode =
             [ n ]
 
         Reassembly ->
+            0 :: Catalogue.numbers
+
+        Disassembly ->
             0 :: Catalogue.numbers
 
 
@@ -401,6 +495,9 @@ frame v s =
                 Reassembly ->
                     ( 22.8, 20.5, 0 )
 
+                Disassembly ->
+                    ( 22.8, 20.5, 0 )
+
         unit =
             v.zoom
                 * max 5
@@ -493,6 +590,33 @@ frame v s =
                     , ( "beacons", E.list Lubrication.encodeBeacon beacons )
                     ]
 
+                Disassembly ->
+                    let
+                        current =
+                            Disassembly.stepAt s.disassemblyStep
+
+                        dir =
+                            case current.side of
+                                TrainSide ->
+                                    1
+
+                                DialSide ->
+                                    -1
+
+                        remaining =
+                            Disassembly.remainingAfter s.disassemblyStep
+                                |> List.map (\i -> ( i, 0 ))
+
+                        activeLifts =
+                            current.activeCadSteps
+                                |> List.filter ((/=) 0)
+                                |> List.indexedMap (\idx n -> ( n, dir * g * (4.4 + toFloat idx * 2.1) ))
+                    in
+                    [ ( "targets", E.list (String.fromInt >> E.string) (List.filter ((/=) 0) current.activeCadSteps) )
+                    , ( "layout", coding (remaining ++ activeLifts) )
+                    , ( "beacons", E.list Disassembly.encodeBeacon current.beacons )
+                    ]
+
                 _ ->
                     [ ( "layout", coding (layout s.mode g) ) ]
 
@@ -529,6 +653,39 @@ frame v s =
         ++ only
 
 
+serviceModeSwitch : State -> Html Msg
+serviceModeSwitch s =
+    let
+        disDone =
+            Disassembly.completedCount s.disassemblyChecked
+
+        reasmDone =
+            Reassembly.completedCount s.checkedSteps
+    in
+    div [ class "service-switch" ]
+        [ button
+            [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Disassembly ) ]
+            , onClick (Choose Disassembly)
+            ]
+            [ text ("Disassembly · " ++ String.fromInt disDone ++ "/" ++ String.fromInt Disassembly.stepCount) ]
+        , button
+            [ classList [ ( "mode-tab", True ), ( "chosen", s.mode == Reassembly ) ]
+            , onClick (Choose Reassembly)
+            ]
+            [ text ("Reassembly · " ++ String.fromInt reasmDone ++ "/" ++ String.fromInt Reassembly.stepCount) ]
+        ]
+
+
+sideBadge : Lubrication.Side -> Html Msg
+sideBadge side =
+    case side of
+        TrainSide ->
+            span [ class "side-pill train" ] [ text "TRAIN SIDE" ]
+
+        DialSide ->
+            span [ class "side-pill dial" ] [ text "DIAL SIDE" ]
+
+
 oilBadge : Lubrication.Oil -> Html Msg
 oilBadge oil =
     span
@@ -555,6 +712,149 @@ spotCard spot =
         ]
 
 
+riskBadge : Disassembly.Risk -> Html Msg
+riskBadge risk =
+    span
+        [ class "oil-badge"
+        , style "border-color" (Disassembly.riskColorHex risk)
+        , style "color" (Disassembly.riskColorHex risk)
+        ]
+        [ span [ class "oil-dot", style "background" (Disassembly.riskColorHex risk) ] []
+        , text (Disassembly.riskLabel risk)
+        ]
+
+
+beaconCard : Disassembly.Beacon -> Html Msg
+beaconCard b =
+    div [ classList [ ( "oil-card", True ), ( "oil-dry", b.risk == Disassembly.TensionHazard || b.risk == Disassembly.SpringLaunch ) ] ]
+        [ div [ class "oil-card-head" ]
+            [ riskBadge b.risk
+            , span [ class "oil-label" ] [ text b.label ]
+            ]
+        , div [ class "oil-note" ] [ text b.note ]
+        ]
+
+
+disassemblyView : Float -> Crown.State -> State -> Html Msg
+disassemblyView elapsed crown s =
+    let
+        current =
+            Disassembly.stepAt s.disassemblyStep
+
+        doneCount =
+            Disassembly.completedCount s.disassemblyChecked
+
+        total =
+            Disassembly.stepCount
+
+        pct =
+            String.fromInt (round (100 * toFloat doneCount / toFloat total)) ++ "%"
+
+        actionControls =
+            case current.action of
+                Disassembly.NoAction ->
+                    text ""
+
+                Disassembly.PullToTime ->
+                    div [ class "checkpoint-box" ]
+                        [ Html.map CrownAction (Crown.panel elapsed crown) ]
+
+                Disassembly.LetDownSpring ->
+                    div [ class "checkpoint-box" ]
+                        [ button [ class "danger-btn", onClick LetDownMainspring ] [ text "Let down mainspring to 0% reserve" ] ]
+
+        stepRow step =
+            let
+                checked =
+                    Set.member step.id s.disassemblyChecked
+
+                active =
+                    step.id == s.disassemblyStep
+
+                dots =
+                    step.beacons
+                        |> List.map (\b -> span [ class "oil-dot-sm", style "background" (Disassembly.riskColorHex b.risk), A.title (Disassembly.riskLabel b.risk ++ ": " ++ b.label) ] [])
+            in
+            div [ classList [ ( "check-row", True ), ( "active", active ), ( "done", checked ) ] ]
+                [ input
+                    [ A.type_ "checkbox"
+                    , A.checked checked
+                    , A.attribute "aria-label" ("Mark disassembly step " ++ String.fromInt step.id ++ " complete")
+                    , onClick (ToggleDisassemblyCheck step.id)
+                    ]
+                    []
+                , button [ class "check-select", onClick (SelectDisassemblyStep step.id) ]
+                    [ span [ class "check-num" ] [ text (String.fromInt step.id) ]
+                    , span [ class "check-title" ] [ text step.title ]
+                    , span [ class "check-dots" ] dots
+                    ]
+                ]
+
+        phaseGroup phase =
+            let
+                groupSteps =
+                    Disassembly.allSteps |> List.filter (\st -> st.phaseIndex == phase.index)
+
+                groupDone =
+                    groupSteps |> List.filter (\st -> Set.member st.id s.disassemblyChecked) |> List.length
+            in
+            div [ class "phase-group" ]
+                [ div [ class "phase-head" ]
+                    [ span [] [ text phase.title ]
+                    , span [ class "phase-count" ] [ text (String.fromInt groupDone ++ "/" ++ String.fromInt (List.length groupSteps)) ]
+                    ]
+                , div [ class "phase-items" ] (List.map stepRow groupSteps)
+                ]
+    in
+    aside [ class "pair-panel build-panel service-panel", A.attribute "aria-label" "Disassembly guide" ]
+        [ div [ class "service-head" ]
+            [ serviceModeSwitch s
+            , div [ class "service-title-row" ]
+                [ span [ class "caption" ] [ text ("DISASSEMBLY CHECKLIST · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
+                , button [ class "reset-btn", onClick ResetDisassemblyChecklist, A.title "Clear disassembly checklist" ] [ text "Reset" ]
+                ]
+            , div [ class "progress-track" ]
+                [ div [ class "progress-fill disassembly", style "width" pct ] [] ]
+            ]
+        , div [ class "service-active" ]
+            [ div [ class "step-meta" ]
+                [ span [ class "step-num-badge" ] [ text ("STEP " ++ String.fromInt current.id ++ " / " ++ String.fromInt total) ]
+                , sideBadge current.side
+                ]
+            , div [ class "step-heading" ] [ text current.title ]
+            , div [ class "step-codes" ] [ text current.partCodes ]
+            , div [ class "step-desc" ] [ text current.instructions ]
+            , case current.cautionNote of
+                Just note ->
+                    div [ class "verify-tip caution" ] [ text note ]
+
+                Nothing ->
+                    text ""
+            , if List.isEmpty current.beacons then
+                text ""
+
+              else
+                div [ class "oil-list" ] (List.map beaconCard current.beacons)
+            , actionControls
+            , div [ class "steps" ]
+                [ button [ class "outline", A.disabled (s.disassemblyStep <= 1), onClick (SelectDisassemblyStep (s.disassemblyStep - 1)) ] [ text "‹ Prev" ]
+                , button [ class "gold", onClick CompleteDisassemblyAndNext ]
+                    [ text
+                        (if s.disassemblyStep >= total then
+                            "✓ Start Reassembly →"
+
+                         else
+                            "✓ Check & Next ›"
+                        )
+                    ]
+                , button [ class "outline", A.disabled (s.disassemblyStep >= total), onClick (SelectDisassemblyStep (s.disassemblyStep + 1)) ] [ text "Next ›" ]
+                ]
+            ]
+        , div [ class "list checklist-scroll" ]
+            (List.map phaseGroup Disassembly.phases)
+        ]
+
+
 reassemblyView : Float -> Crown.State -> State -> Html Msg
 reassemblyView elapsed crown s =
     let
@@ -572,14 +872,6 @@ reassemblyView elapsed crown s =
 
         stepSpots =
             current.spotIds |> List.filterMap Lubrication.byId
-
-        sideBadge side =
-            case side of
-                TrainSide ->
-                    span [ class "side-pill train" ] [ text "TRAIN SIDE" ]
-
-                DialSide ->
-                    span [ class "side-pill dial" ] [ text "DIAL SIDE" ]
 
         filterPill f =
             let
@@ -658,9 +950,10 @@ reassemblyView elapsed crown s =
     in
     aside [ class "pair-panel build-panel service-panel", A.attribute "aria-label" "Reassembly and lubrication guide" ]
         [ div [ class "service-head" ]
-            [ div [ class "service-title-row" ]
+            [ serviceModeSwitch s
+            , div [ class "service-title-row" ]
                 [ span [ class "caption" ] [ text ("REASSEMBLY CHECKLIST · " ++ String.fromInt doneCount ++ " / " ++ String.fromInt total) ]
-                , button [ class "reset-btn", onClick ResetChecklist, A.title "Clear checklist progress" ] [ text "Reset" ]
+                , button [ class "reset-btn", onClick ResetChecklist, A.title "Clear reassembly checklist" ] [ text "Reset" ]
                 ]
             , div [ class "progress-track" ]
                 [ div [ class "progress-fill", style "width" pct ] [] ]
@@ -713,126 +1006,134 @@ reassemblyView elapsed crown s =
 
 view : Float -> Crown.State -> State -> Html Msg
 view elapsed crown s =
-    if s.mode == Reassembly then
-        reassemblyView elapsed crown s
+    case s.mode of
+        Disassembly ->
+            disassemblyView elapsed crown s
 
-    else
-        let
-            menu ( mode, name, ref ) =
-                button
-                    [ class
-                        (if s.mode == mode then
-                            "pair chosen"
+        Reassembly ->
+            reassemblyView elapsed crown s
 
-                         else
-                            "pair"
-                        )
-                    , onClick (Choose mode)
-                    ]
-                    [ text name, span [] [ text ref ] ]
+        _ ->
+            let
+                menu ( mode, name, ref ) =
+                    button
+                        [ class
+                            (if s.mode == mode then
+                                "pair chosen"
 
-            phase value name =
-                button [ class "outline", onClick (Separate value) ] [ text name ]
+                             else
+                                "pair"
+                            )
+                        , onClick (Choose mode)
+                        ]
+                        [ text name, span [] [ text ref ] ]
 
-            preset label content =
-                div [ class "study-card" ] [ div [ class "caption" ] [ text label ], div [ class "desc" ] [ text content ] ]
+                phase value name =
+                    button [ class "outline", onClick (Separate value) ] [ text name ]
 
-            info =
-                case s.mode of
-                    Seat ->
-                        div [] [ preset "Pallet cock · 161 805" "Follow the escape wheel and pallet staff into their bearings, then fit the cock and its two 022 468 screws.", div [ class "steps" ] [ phase 1 "Lift", phase 0.55 "Bridge", phase 0 "Seat" ] ]
+                preset label content =
+                    div [ class "study-card" ] [ div [ class "caption" ] [ text label ], div [ class "desc" ] [ text content ] ]
 
-                    Keys ->
-                        Html.map CrownAction (Crown.panel elapsed crown)
+                info =
+                    case s.mode of
+                        Seat ->
+                            div [] [ preset "Pallet cock · 161 805" "Follow the escape wheel and pallet staff into their bearings, then fit the cock and its two 022 468 screws.", div [ class "steps" ] [ phase 1 "Lift", phase 0.55 "Bridge", phase 0 "Seat" ] ]
 
-                    Plate ->
-                        preset "Main plate" "The bearing seats, screw bores, stem slot and reliefs share the pivot layout of the train."
+                        Keys ->
+                            Html.map CrownAction (Crown.panel elapsed crown)
 
-                    Diashock ->
-                        div [] [ preset "Diashock · 014 317" "Turn each foot to the single relief in the rim and lift it through. Reverse the sequence to seat the spring.", div [ class "steps" ] [ phase 0 "Seat", phase 0.2 "1", phase 0.4 "2", phase 0.6 "3", phase 1 "Lift" ] ]
+                        Plate ->
+                            preset "Main plate" "The bearing seats, screw bores, stem slot and reliefs share the pivot layout of the train."
 
-                    Jewel ->
-                        preset "Hole jewel" "The rounded oil sink leads into a through bore. Tilt to inspect its profile."
+                        Diashock ->
+                            div [] [ preset "Diashock · 014 317" "Turn each foot to the single relief in the rim and lift it through. Reverse the sequence to seat the spring.", div [ class "steps" ] [ phase 0 "Seat", phase 0.2 "1", phase 0.4 "2", phase 0.6 "3", phase 1 "Lift" ] ]
 
-                    Stack ->
-                        preset "Assembly axis" "Adjust separation or drag to orbit. Pick a component to open its service step."
+                        Jewel ->
+                            preset "Hole jewel" "The rounded oil sink leads into a through bore. Tilt to inspect its profile."
 
-                    Part n ->
-                        let
-                            item =
-                                Catalogue.get n
-                        in
-                        div []
-                            [ preset ("Fig. " ++ String.fromInt n ++ " · " ++ item.code) item.name
-                            , div [ class "steps" ] [ button [ class "outline", A.disabled (n == 1), onClick (Choose (Part (Catalogue.previous n))) ] [ text "Previous" ], button [ class "outline", A.disabled (n == 56), onClick (Choose (Part (Catalogue.next n))) ] [ text "Next" ] ]
-                            , div [ class "steps" ]
-                                [ button [ class "outline", onClick Context ]
-                                    [ text
-                                        (if s.context then
-                                            "Isolate"
+                        Stack ->
+                            preset "Assembly axis" "Adjust separation or drag to orbit. Pick a component to open its service step."
 
-                                         else
-                                            "In place"
+                        Part n ->
+                            let
+                                item =
+                                    Catalogue.get n
+                            in
+                            div []
+                                [ preset ("Fig. " ++ String.fromInt n ++ " · " ++ item.code) item.name
+                                , div [ class "steps" ] [ button [ class "outline", A.disabled (n == 1), onClick (Choose (Part (Catalogue.previous n))) ] [ text "Previous" ], button [ class "outline", A.disabled (n == 56), onClick (Choose (Part (Catalogue.next n))) ] [ text "Next" ] ]
+                                , div [ class "steps" ]
+                                    [ button [ class "outline", onClick Context ]
+                                        [ text
+                                            (if s.context then
+                                                "Isolate"
+
+                                             else
+                                                "In place"
+                                            )
+                                        ]
+                                    , button [ class "outline", onClick (Source (Catalogue.page n)) ] [ text "Guide" ]
+                                    ]
+                                ]
+
+                        Reassembly ->
+                            text ""
+
+                        Disassembly ->
+                            text ""
+            in
+            aside [ class "pair-panel build-panel", A.attribute "aria-label" "Exploded view" ]
+                [ div [ class "list" ]
+                    (div [ class "caption" ] [ text "ASSEMBLIES · EXPLODED" ]
+                        :: List.map menu
+                            [ ( Disassembly, "Disassembly guide", "00" )
+                            , ( Reassembly, "Reassembly & Oiling", "01" )
+                            , ( Stack, "Complete stack", "02" )
+                            , ( Plate, "Main plate", "03" )
+                            , ( Seat, "Fit escapement", "04" )
+                            , ( Keys, "Keyless works", "05" )
+                            , ( Diashock, "Diashock", "06" )
+                            , ( Jewel, "Hole jewel", "07" )
+                            ]
+                        ++ [ Html.select [ class "part-select", A.attribute "aria-label" "Service step", onInput (String.toInt >> Maybe.withDefault 1 >> Part >> Choose) ]
+                                (Html.option
+                                    [ A.disabled True
+                                    , A.selected
+                                        (case s.mode of
+                                            Part _ ->
+                                                False
+
+                                            _ ->
+                                                True
                                         )
                                     ]
-                                , button [ class "outline", onClick (Source (Catalogue.page n)) ] [ text "Guide" ]
-                                ]
-                            ]
-
-                    Reassembly ->
-                        text ""
-        in
-        aside [ class "pair-panel build-panel", A.attribute "aria-label" "Exploded view" ]
-            [ div [ class "list" ]
-                (div [ class "caption" ] [ text "ASSEMBLIES · EXPLODED" ]
-                    :: List.map menu
-                        [ ( Reassembly, "Reassembly & Oiling", "00" )
-                        , ( Stack, "Complete stack", "01" )
-                        , ( Plate, "Main plate", "02" )
-                        , ( Seat, "Fit escapement", "03" )
-                        , ( Keys, "Keyless works", "04" )
-                        , ( Diashock, "Diashock", "05" )
-                        , ( Jewel, "Hole jewel", "06" )
-                        ]
-                    ++ [ Html.select [ class "part-select", A.attribute "aria-label" "Service step", onInput (String.toInt >> Maybe.withDefault 1 >> Part >> Choose) ]
-                            (Html.option
-                                [ A.disabled True
-                                , A.selected
-                                    (case s.mode of
-                                        Part _ ->
-                                            False
-
-                                        _ ->
-                                            True
-                                    )
-                                ]
-                                [ text "Browse service steps" ]
-                                :: List.map (\a -> Html.option [ A.selected (s.mode == Part a.number), A.value (String.fromInt a.number) ] [ text (String.fromInt a.number ++ " · " ++ a.name) ]) Catalogue.entries
-                            )
-                       , info
-                       ]
-                )
-            , div [ class "details" ]
-                [ div [ class "caption" ] [ text "FINISH" ]
-                , div [ class "segmented" ]
-                    (List.map
-                        (\( flag, name ) ->
-                            button
-                                [ class
-                                    (if flag == s.diagram then
-                                        "chosen"
-
-                                     else
-                                        ""
-                                    )
-                                , onClick (Style flag)
-                                ]
-                                [ text name ]
-                        )
-                        [ ( True, "Illustration" ), ( False, "Metal" ) ]
+                                    [ text "Browse service steps" ]
+                                    :: List.map (\a -> Html.option [ A.selected (s.mode == Part a.number), A.value (String.fromInt a.number) ] [ text (String.fromInt a.number ++ " · " ++ a.name) ]) Catalogue.entries
+                                )
+                           , info
+                           ]
                     )
+                , div [ class "details" ]
+                    [ div [ class "caption" ] [ text "FINISH" ]
+                    , div [ class "segmented" ]
+                        (List.map
+                            (\( flag, name ) ->
+                                button
+                                    [ class
+                                        (if flag == s.diagram then
+                                            "chosen"
+
+                                         else
+                                            ""
+                                        )
+                                    , onClick (Style flag)
+                                    ]
+                                    [ text name ]
+                            )
+                            [ ( True, "Illustration" ), ( False, "Metal" ) ]
+                        )
+                    ]
                 ]
-            ]
 
 
 controls : State -> Html Msg
@@ -853,11 +1154,15 @@ controls s =
                     True
 
         label =
-            if s.mode == Reassembly then
-                "Drop-in lift"
+            case s.mode of
+                Reassembly ->
+                    "Drop-in lift"
 
-            else
-                "Separation"
+                Disassembly ->
+                    "Lift-out"
+
+                _ ->
+                    "Separation"
     in
     if slider then
         div [ class "card separation" ] [ span [] [ text label ], Html.input [ A.type_ "range", A.min "0", A.max "100", A.attribute "aria-label" label, A.value (String.fromInt (round (100 * s.amount))), onInput (String.toFloat >> Maybe.withDefault 0 >> (\n -> Separate (n / 100))) ] [], span [ class "amount" ] [ text (String.fromInt (round (100 * s.amount)) ++ "%") ] ]

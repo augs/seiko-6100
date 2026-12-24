@@ -55,9 +55,39 @@
   flex-direction: column;
 }
 .service-head {
-  padding: 12px 16px 10px;
+  padding: 10px 16px 10px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
+}
+.service-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 3px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.mode-tab {
+  background: transparent;
+  border: 0;
+  color: #a9b1be;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+.mode-tab:hover {
+  color: #fff;
+}
+.mode-tab.chosen {
+  background: rgba(215, 180, 101, 0.22);
+  color: #f6e3b4;
 }
 .service-title-row {
   display: flex;
@@ -92,6 +122,29 @@
   height: 100%;
   background: linear-gradient(90deg, #22d3ee, #d7b465);
   transition: width 220ms ease;
+}
+.progress-fill.disassembly {
+  background: linear-gradient(90deg, #f97316, #d7b465);
+}
+.danger-btn {
+  width: 100%;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.danger-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fff;
+}
+.verify-tip.caution {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.12);
+  border-left-color: #ef4444;
 }
 .service-active {
   padding: 12px 16px 8px;

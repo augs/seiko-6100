@@ -115,15 +115,23 @@ import { CadStage } from "./cad-stage";
 customElements.define("pdf-page", PdfPage);
 customElements.define("cad-stage", CadStage);
 const CHECKLIST_KEY = "seiko-6100-reassembly-checklist";
-function loadChecklist() {
+const DISASSEMBLY_KEY = "seiko-6100-disassembly-checklist";
+function loadList(key) {
   try {
-    const raw = localStorage.getItem(CHECKLIST_KEY);
+    const raw = localStorage.getItem(key);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed)
       ? parsed.filter((n) => Number.isInteger(n))
       : [];
   } catch {
     return [];
+  }
+}
+function saveList(key, items) {
+  try {
+    localStorage.setItem(key, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota or private-mode errors.
   }
 }
 Promise.allSettled([
@@ -134,20 +142,21 @@ Promise.allSettled([
     new URL(location.href).searchParams.get("tab") ?? "dial";
   const app = window.Elm.Main.init({
     node: document.querySelector("#app"),
-    flags: { tab: currentTab(), checklist: loadChecklist() },
+    flags: {
+      tab: currentTab(),
+      checklist: loadList(CHECKLIST_KEY),
+      disassemblyChecklist: loadList(DISASSEMBLY_KEY),
+    },
   });
   app.ports.pushTab.subscribe((tab) => {
     const url = new URL(location.href);
     url.searchParams.set("tab", tab);
     history.pushState(null, "", url);
   });
-  app.ports.saveChecklist.subscribe((items) => {
-    try {
-      localStorage.setItem(CHECKLIST_KEY, JSON.stringify(items));
-    } catch {
-      // Ignore storage quota or private-mode errors.
-    }
-  });
+  app.ports.saveChecklist.subscribe((items) => saveList(CHECKLIST_KEY, items));
+  app.ports.saveDisassemblyChecklist.subscribe((items) =>
+    saveList(DISASSEMBLY_KEY, items),
+  );
   window.addEventListener("popstate", () =>
     app.ports.popTab.send(currentTab()),
   );
