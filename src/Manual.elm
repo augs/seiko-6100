@@ -176,7 +176,7 @@ view selectedStep state =
                 [ para "Seiko’s Basic Calibre 61A 21J (Catalog No. 61-00-1, Skyliner 6100-8000) is a 12-ligne (27.0 mm × 3.55 mm) manual-wind, time-only, 21-jewel caliber beating at 21,600 vibrations per hour (3 Hz) with sweep center seconds, Diashock on the balance, and Diafix cap jewels on the third and escape wheels."
                 , para "The balance model integrates spring motion, friction and impulse work. Turning the crown in the In position manually winds the barrel via the 34T captive crown wheel and 52T ratchet wheel; pulling the crown to click 1 sets the hands while the non-hacking sweep seconds continues running."
                 , para "In Escapement → Dynamics, drag and release the brass rim, cut impulse, or adjust friction. In Back, select Mainspring barrel to inspect the spring pack or wind the crown. The speaker plays synthesized escapement impacts."
-                , para "Derived from Arkham’s MIT-licensed Seiko 7009A Movement Studio. Milestone 1 strips the automatic winding and day/date calendar subsystems and introduces the Seiko 6100A specs, Skyliner 6100-8000 dial, manual crown winding, and 61A 21J parts catalogue; full 61A 3-bridge B-Rep plate geometry follows in Milestone 2."
+                , para "Derived from Arkham’s MIT-licensed Seiko 7009A Movement Studio. Includes the verified Seiko 6100A going train (84:12 / 80:10 / 60:8 / 96:8), fixed-end 0401525 mainspring in Ø 9.5 mm barrel, clean manual-wind 111 614 bridge with captive 34T crown wheel and 52T ratchet, four Diafix cap-jewel settings, authentic SEIKO 6100A bridge engravings, and an interactive Service reassembly & lubrication checklist."
                 ]
 
         Failure problem ->

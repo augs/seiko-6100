@@ -46,3 +46,313 @@
 .pair-panel .details {
   flex-shrink: 0;
 }
+
+/* Interactive Reassembly & Lubrication Checklist */
+.service-panel {
+  width: 340px;
+  max-width: min(360px, 92vw);
+  display: flex;
+  flex-direction: column;
+}
+.service-head {
+  padding: 12px 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.service-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.service-title-row .caption {
+  margin: 0;
+}
+.reset-btn {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #b4b9c4;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.reset-btn:hover {
+  border-color: var(--gold);
+  color: #fff;
+}
+.progress-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22d3ee, #d7b465);
+  transition: width 220ms ease;
+}
+.service-active {
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  max-height: 48vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.step-num-badge {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+}
+.side-pill {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+}
+.side-pill.train {
+  background: rgba(215, 180, 101, 0.15);
+  color: #e8c980;
+  border: 1px solid rgba(215, 180, 101, 0.35);
+}
+.side-pill.dial {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+.step-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f3f4f6;
+  line-height: 1.3;
+  margin-bottom: 3px;
+}
+.step-codes {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  color: #9ca3af;
+  margin-bottom: 7px;
+}
+.step-desc {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #d1d5db;
+  margin-bottom: 8px;
+}
+.verify-tip {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.11);
+  border-left: 2.5px solid #f59e0b;
+  padding: 6px 8px;
+  border-radius: 0 5px 5px 0;
+  margin-bottom: 8px;
+}
+.oil-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.oil-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 7px;
+  padding: 7px 9px;
+}
+.oil-card.oil-dry {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+.oil-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+  flex-wrap: wrap;
+}
+.oil-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-weight: 600;
+}
+.oil-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.oil-dot-sm {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.oil-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #eef0f4;
+}
+.oil-spec {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10.5px;
+  color: #a5b4fc;
+  margin-bottom: 2px;
+}
+.oil-qty {
+  font-size: 11px;
+  color: #e5e7eb;
+  margin-bottom: 2px;
+}
+.oil-note {
+  font-size: 11px;
+  line-height: 1.38;
+  color: #9ca3af;
+}
+.checkpoint-box {
+  margin: 8px 0 4px;
+}
+.checkpoint-box button.gold {
+  width: 100%;
+  height: 32px;
+}
+.oil-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.filter-label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10px;
+  color: #9ca3af;
+  margin-right: 4px;
+  letter-spacing: 0.05em;
+}
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.filter-pill.chosen {
+  background: rgba(215, 180, 101, 0.18);
+  border-color: var(--gold);
+  color: #fff;
+}
+.checklist-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px 16px !important;
+}
+.phase-group {
+  margin-bottom: 11px;
+}
+.phase-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+  padding: 4px 4px 5px;
+}
+.phase-count {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10.5px;
+  color: #9ca3af;
+}
+.phase-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  transition: background 140ms ease;
+}
+.check-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.check-row.active {
+  background: rgba(215, 180, 101, 0.14);
+  border-color: rgba(215, 180, 101, 0.45);
+}
+.check-row input[type="checkbox"] {
+  accent-color: #22d3ee;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.check-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  color: #e5e7eb;
+  text-align: left;
+  padding: 3px 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+.check-row.done .check-title {
+  color: #8b949e;
+  text-decoration: line-through;
+}
+.check-num {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 10.5px;
+  color: #9ca3af;
+  width: 18px;
+  flex-shrink: 0;
+}
+.check-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check-dots {
+  display: inline-flex;
+  gap: 3px;
+  flex-shrink: 0;
+}

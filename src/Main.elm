@@ -18,6 +18,7 @@ import Mainspring
 import Manual
 import Mesh
 import Profile exposing (Profile)
+import Set
 import Task
 import Time
 import Ui exposing (icon, pressed)
@@ -126,6 +127,7 @@ type Msg
     | RestoreTab String
     | ShowDial
     | Explode Bool
+    | OpenService
     | Camera Viewport.Msg
     | Pdf Manual.Msg
     | Beat
@@ -200,10 +202,14 @@ port pushTab : String -> Cmd msg
 port popTab : (String -> msg) -> Sub msg
 
 
+port saveChecklist : List Int -> Cmd msg
+
+
 tabs =
     [ ( "Dial", "Watch", ShowDial )
     , ( "Back", "Box", Explode False )
     , ( "Exploded", "Layers", Explode True )
+    , ( "Service", "ClipboardCheck", OpenService )
     , ( "Escapement", "Aperture", OpenBench )
     , ( "Meshing", "Cog", OpenMesh )
     , ( "CAD", "Scan", OpenCad )
@@ -214,7 +220,11 @@ activeTab m =
     case m.inspection of
         Assembly ->
             if m.exploded then
-                "Exploded"
+                if m.viewport.exhibit.mode == Exploded.Reassembly then
+                    "Service"
+
+                else
+                    "Exploded"
 
             else if dialSide m.viewport then
                 "Dial"
@@ -538,6 +548,9 @@ update msg m =
                 Exploded.CrownAction action ->
                     update (Camera (Viewport.CrownAction action)) m
 
+                Exploded.WindTurn ->
+                    update (Camera (Viewport.WindTurns 1)) m
+
                 Exploded.Choose mode ->
                     let
                         manual =
@@ -550,6 +563,18 @@ update msg m =
                     in
                     done { m | manual = manual, viewport = Viewport.reset True camera, sidebar = False }
 
+                Exploded.SelectStep _ ->
+                    done { m | viewport = Viewport.reset True camera }
+
+                Exploded.ToggleCheck _ ->
+                    ( { m | viewport = camera }, saveChecklist (Set.toList updated.checkedSteps) )
+
+                Exploded.CompleteAndNext ->
+                    ( { m | viewport = Viewport.reset True camera }, saveChecklist (Set.toList updated.checkedSteps) )
+
+                Exploded.ResetChecklist ->
+                    ( { m | viewport = Viewport.reset True camera }, saveChecklist [] )
+
                 _ ->
                     done { m | viewport = camera }
 
@@ -557,8 +582,21 @@ update msg m =
             let
                 v =
                     m.viewport
+
+                exhibit =
+                    Exploded.update (Exploded.Choose Exploded.Stack) v.exhibit
             in
-            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", viewport = Viewport.reset True { v | exhibit = Exploded.initial } }
+            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", viewport = Viewport.reset True { v | exhibit = exhibit } }
+
+        OpenService ->
+            let
+                v =
+                    m.viewport
+
+                exhibit =
+                    Exploded.update (Exploded.Choose Exploded.Reassembly) v.exhibit
+            in
+            done { m | exploded = True, inspection = Assembly, hidden = [], peeled = [], selected = "all", sidebar = False, viewport = Viewport.reset True { v | exhibit = exhibit } }
 
         Camera action ->
             let
@@ -1405,10 +1443,28 @@ subscriptions m =
         ]
 
 
-main : Program String Model Msg
+type alias Flags =
+    { tab : String
+    , checklist : List Int
+    }
+
+
+main : Program Flags Model Msg
 main =
     Browser.element
-        { init = \slug -> ( update (RestoreTab slug) (init Profile.reference) |> Tuple.first, refresh )
+        { init =
+            \flags ->
+                let
+                    base =
+                        init Profile.reference
+
+                    v =
+                        base.viewport
+
+                    seeded =
+                        { base | viewport = { v | exhibit = Exploded.withChecklist flags.checklist v.exhibit } }
+                in
+                ( update (RestoreTab flags.tab) seeded |> Tuple.first, refresh )
         , view = view
         , update = navigate
         , subscriptions = subscriptions

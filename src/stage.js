@@ -257,8 +257,77 @@ export class Stage extends HTMLElement {
       };
       this.root.add(o);
     }
+    this.beaconsGroup = new T.Group();
+    this.beaconsGroup.userData = { isBeacons: true };
+    this.beaconKey = "";
+    this.root.add(this.beaconsGroup);
     this.crowns = [];
     this.root.traverse((o) => o.name === "crown" && this.crowns.push(o));
+  }
+  syncBeacons(beacons, layout, spacing) {
+    const list = beacons ?? [];
+    const key = list.map((b) => `${b.id}:${b.color}:${b.dry}`).join("|");
+    if (key !== this.beaconKey) {
+      this.beaconKey = key;
+      for (const child of [...this.beaconsGroup.children]) {
+        child.traverse((o) => {
+          o.geometry?.dispose();
+          o.material?.dispose();
+        });
+        this.beaconsGroup.remove(child);
+      }
+      for (const b of list) {
+        const marker = new T.Group();
+        marker.userData = { beacon: b };
+        const mat = new T.MeshBasicMaterial({
+          color: b.color,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.94,
+          depthTest: false,
+        });
+        const haloMat = new T.MeshBasicMaterial({
+          color: b.color,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.34,
+          depthTest: false,
+        });
+        if (b.dry) {
+          const ring = new T.Mesh(new T.RingGeometry(0.32, 0.47, 28), mat);
+          ring.renderOrder = 12;
+          const slash = new T.Mesh(new T.PlaneGeometry(0.76, 0.11), mat);
+          slash.rotation.z = Math.PI / 4;
+          slash.renderOrder = 13;
+          marker.add(ring, slash);
+        } else {
+          const halo = new T.Mesh(new T.RingGeometry(0.28, 0.5, 28), haloMat);
+          halo.renderOrder = 11;
+          const ring = new T.Mesh(new T.RingGeometry(0.22, 0.32, 28), mat);
+          ring.renderOrder = 12;
+          const pin = new T.Mesh(
+            new T.CylinderGeometry(0.035, 0.035, 0.52, 8).rotateX(Math.PI / 2),
+            mat,
+          );
+          pin.position.z = b.dir * 0.26;
+          pin.renderOrder = 12;
+          const drop = new T.Mesh(new T.SphereGeometry(0.18, 16, 12), mat);
+          drop.position.z = b.dir * 0.52;
+          drop.renderOrder = 13;
+          marker.add(halo, ring, pin, drop);
+        }
+        this.beaconsGroup.add(marker);
+      }
+    }
+    for (const marker of this.beaconsGroup.children) {
+      const b = marker.userData.beacon;
+      const offset = layout ? (layout[b.step] ?? 0) : 0;
+      marker.position.set(
+        b.x / 1.37,
+        b.y / 1.37,
+        b.z / 1.37 - 1.48 + offset * spacing,
+      );
+    }
   }
   set frame(f) {
     this.lastFrame = f;
@@ -306,7 +375,9 @@ export class Stage extends HTMLElement {
     cancelAnimationFrame(this.glowPending);
     this.glowPending = 0;
     let glowing = false;
+    const targets = f.targets ?? (f.target ? [f.target] : []);
     for (const l of root.children) {
+      if (l.userData.isBeacons) continue;
       const offset = f.layout ? f.layout[l.userData.key] : l.userData.offset;
       l.visible =
         offset != null &&
@@ -316,13 +387,14 @@ export class Stage extends HTMLElement {
       l.userData.highlight.value =
         l.userData.key === "55" && f.crownFlash > 0
           ? 0.65 * f.crownFlash
-          : f.target && f.target === l.userData.key
+          : targets.includes(l.userData.key)
             ? 0.46
             : l.userData.id === f.selected
               ? f.tint * flash
               : 0;
       glowing ||= flash > 0 && l.userData.id === f.selected;
     }
+    this.syncBeacons(f.beacons, f.layout, f.spacing);
     if (glowing)
       this.glowPending = requestAnimationFrame(() => {
         this.glowPending = 0;
@@ -403,7 +475,7 @@ export class Stage extends HTMLElement {
     return (
       this.raycaster
         .intersectObjects(
-          this.root.children.filter((l) => l.visible),
+          this.root.children.filter((l) => l.visible && !l.userData.isBeacons),
           true,
         )
         .find(({ object }) => {

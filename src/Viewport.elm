@@ -140,7 +140,7 @@ reset exploded v =
                 (if exploded then
                     let
                         ( x, y, _ ) =
-                            Exploded.orientation v.exhibit.mode
+                            Exploded.orientationFor v.exhibit
                     in
                     XY x y
 
