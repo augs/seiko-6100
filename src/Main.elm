@@ -355,6 +355,9 @@ switchCaliber id m =
                 Exploded.Plate ->
                     Exploded.Plate
 
+                Exploded.Part _ ->
+                    Exploded.Stack
+
                 _ ->
                     if target.capabilities.isQuartz then
                         Exploded.Stack
@@ -1653,7 +1656,7 @@ view m =
                             [ transport m, hints "Drag to rotate" ]
                 )
             ]
-        , Html.map Pdf (Manual.view (guideStep m) m.manual)
+        , Html.map Pdf (Manual.viewFor m.caliber (guideStep m) m.manual)
         ]
 
 

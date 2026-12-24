@@ -68,6 +68,8 @@ type alias State =
     , exportToken : Int
     , mcTolMm : Float
     , mcReport : SensitivityReport
+    , isQuartz : Bool
+    , canManualWind : Bool
     }
 
 
@@ -173,6 +175,8 @@ initialFor spec =
     , exportToken = 0
     , mcTolMm = 0.025
     , mcReport = EscapementSubsystem.sensitivity 0.025 1000
+    , isQuartz = spec.capabilities.isQuartz
+    , canManualWind = not spec.capabilities.isQuartz && not spec.capabilities.hasAutoWinding
     }
 
 
@@ -1074,7 +1078,7 @@ dock elapsed crownState s =
                     cycleControls s
 
                 Crown ->
-                    crownControls elapsed crownState
+                    crownControls s elapsed crownState
             )
         ]
 
@@ -1210,8 +1214,8 @@ cycleControls s =
     ]
 
 
-crownControls : Float -> Crown.State -> List (Html Msg)
-crownControls elapsed crownState =
+crownControls : State -> Float -> Crown.State -> List (Html Msg)
+crownControls s elapsed crownState =
     let
         face =
             Crown.readout elapsed crownState
@@ -1224,13 +1228,34 @@ crownControls elapsed crownState =
 
         adjust action label =
             button [ onClick (Operate action) ] [ text label ]
+
+        inLabel =
+            if s.canManualWind then
+                "In (Wind)"
+
+            else
+                "In (Run)"
+
+        outLabel =
+            if s.isQuartz || not s.canManualWind then
+                "Out (Set / Hack)"
+
+            else
+                "Out (Time)"
+
+        inButtons =
+            if s.canManualWind then
+                [ adjust (Crown.WindCrown 1) "Wind +1", adjust (Crown.WindCrown 5) "Wind +5" ]
+
+            else
+                [ adjust (Crown.Pull Crown.Time) "Pull to Set / Hack" ]
     in
-    [ div [ class "segmented" ] [ detent Crown.In "In (Wind)", detent Crown.Time "Out (Time)" ]
+    [ div [ class "segmented" ] [ detent Crown.In inLabel, detent Crown.Time outLabel ]
     , span [ class "readout", A.attribute "aria-live" "polite" ] [ text (pad face.hour ++ ":" ++ pad face.minute) ]
     , div [ class "segmented adjust" ]
         (case crownState.position of
             Crown.In ->
-                [ adjust (Crown.WindCrown 1) "Wind +1", adjust (Crown.WindCrown 5) "Wind +5" ]
+                inButtons
 
             Crown.Time ->
                 [ adjust (Crown.Turn -60) "−1 h", adjust (Crown.Turn -1) "−1 m", adjust (Crown.Turn 1) "+1 m", adjust (Crown.Turn 60) "+1 h" ]

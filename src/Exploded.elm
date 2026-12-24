@@ -340,6 +340,19 @@ orientation mode =
             ( -0.32, pi, 0 )
 
 
+isDialSideFor : Caliber.Spec -> Int -> Bool
+isDialSideFor spec n =
+    if spec.capabilities.isQuartz then
+        spec.cadLayers
+            |> List.filter (\( k, _, _ ) -> k == n)
+            |> List.head
+            |> Maybe.map (\( _, z, _ ) -> z < 0)
+            |> Maybe.withDefault False
+
+    else
+        n < 26 || n >= 50
+
+
 orientationForSpec : Caliber.Spec -> State -> ( Float, Float, Float )
 orientationForSpec spec s =
     let
@@ -352,6 +365,13 @@ orientationForSpec spec s =
                     ( -0.42, -0.16, 0 )
     in
     case s.mode of
+        Part n ->
+            if isDialSideFor spec n then
+                ( -0.35, pi, 0 )
+
+            else
+                ( -0.42, -0.16, 0 )
+
         Reassembly ->
             forSide (Reassembly.stepAtIn spec.reassemblySteps s.reassemblyStep).side
 
@@ -614,7 +634,7 @@ frameFor spec v s =
                         , ( "layout"
                           , coding
                                 (( n
-                                 , (if Catalogue.page n == 2 then
+                                 , (if isDialSideFor spec n then
                                         -1
 
                                     else

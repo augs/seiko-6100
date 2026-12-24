@@ -1,6 +1,8 @@
-module Manual exposing (Msg(..), State, follow, initial, isOpen, pinned, update, view)
+module Manual exposing (Msg(..), State, follow, initial, isOpen, pinned, update, view, viewFor)
 
+import Caliber
 import Catalogue
+import Format exposing (fixed)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (on, onClick, onInput, preventDefaultOn)
@@ -124,19 +126,32 @@ para s =
     p [] [ text s ]
 
 
-guideNav stepNumber =
+guideNavFor : Caliber.Spec -> Int -> Html Msg
+guideNavFor spec stepNumber =
     let
+        nums =
+            Caliber.catalogueNumbers spec
+
+        firstNum =
+            List.head nums |> Maybe.withDefault 1
+
+        lastNum =
+            List.reverse nums |> List.head |> Maybe.withDefault 56
+
         choice entry =
             option [ selected (stepNumber == entry.number), value (String.fromInt entry.number) ] [ text (String.fromInt entry.number ++ " · " ++ entry.name) ]
 
         item =
-            Catalogue.get stepNumber
+            Caliber.catalogueGet spec stepNumber
+
+        hasSelected =
+            stepNumber > 0 && List.member stepNumber nums
     in
     div [ class "guide-nav" ]
-        [ button [ class "gold", title "Previous part", disabled (stepNumber <= 1), onClick (Inspect (Catalogue.previous stepNumber)) ] [ text "‹" ]
-        , select [ class "part-select", attribute "aria-label" "Manual part", onInput (String.toInt >> Maybe.withDefault 1 >> Inspect) ] (option [ disabled True, selected (stepNumber == 0) ] [ text "Browse service steps" ] :: List.map choice Catalogue.entries)
-        , button [ class "gold", title "Next part", disabled (stepNumber >= 56), onClick (Inspect (Catalogue.next stepNumber)) ] [ text "›" ]
-        , if stepNumber > 0 then
+        [ button [ class "gold", title "Previous part", disabled (not hasSelected || stepNumber <= firstNum), onClick (Inspect (Caliber.prevStep spec stepNumber)) ] [ text "‹" ]
+        , select [ class "part-select", attribute "aria-label" "Manual part", onInput (String.toInt >> Maybe.withDefault firstNum >> Inspect) ] (option [ disabled True, selected (not hasSelected) ] [ text "Browse catalogue parts" ] :: List.map choice spec.catalogue)
+        , button [ class "gold", title "Next part", disabled (not hasSelected || stepNumber >= lastNum), onClick (Inspect (Caliber.nextStep spec stepNumber)) ] [ text "›" ]
+        , if hasSelected then
             div [ class "manual-number" ]
                 [ text
                     (if item.code == "" then
@@ -152,8 +167,62 @@ guideNav stepNumber =
         ]
 
 
+notesFor : Caliber.Spec -> List (Html Msg)
+notesFor spec =
+    let
+        summaryLine =
+            spec.brand
+                ++ " "
+                ++ spec.code
+                ++ " ("
+                ++ spec.subtitle
+                ++ ") — Ø"
+                ++ fixed 1 spec.profile.diameter
+                ++ " mm × "
+                ++ fixed 2 spec.profile.height
+                ++ " mm, "
+                ++ String.fromInt spec.profile.jewels
+                ++ " jewels, "
+                ++ Caliber.driveSummary spec
+                ++ "."
+    in
+    case spec.id of
+        "seiko-8f56a" ->
+            [ para summaryLine
+            , para "High-accuracy thermo-compensated 196,608 Hz quartz movement (±20 sec/year) featuring a true independent-hour GMT train driven by a 2-pole step motor (4002 115 coil, 4239 115 stator, 4146 116 rotor) and a perpetual calendar to the year 2100 driven by a piezoelectric ultrasonic motor (4234 115 stator, 4062 117 rotor)."
+            , para "Powered by a BR2412 / CR2412 3.0 V lithium cell (~10-year life, < 1.3 µA whole-movement consumption). Battery changes require an AC All-Reset (> 3 s) followed by Ø / Y / M / D perpetual calendar terminal programming."
+            , para "Use Service for the 19-step disassembly and 18-step reassembly & Moebius lubrication checklist, or open the Parts Catalogue to inspect all 27 sculpted 8F56A subassemblies."
+            ]
+
+        "citizen-a710g" ->
+            [ para summaryLine
+            , para "Citizen Eco-Drive solar quartz movement (32,768 Hz, 9 jewels) with a translucent dial over an amorphous silicon solar cell charging an MT920 secondary capacitor cell."
+            , para "Features a 2-pole stepping motor, jewelled 9-jewel going train bridge, dual-time hour correction train, and strict dry-zone assembly around the stator bore, coil leads, and solar contacts."
+            , para "Use Service for the disassembly, lubrication, and reassembly checklist, or open the Parts Catalogue to inspect all 24 sculpted A710G subassemblies."
+            ]
+
+        "seiko-6106a" ->
+            [ para summaryLine
+            , para "Seiko 6106A (Cal. 6106A 25J, Seiko Five Deluxe) extends the 61A architecture with Seiko's bi-directional Magic Lever automatic winding framework, day/date calendar mechanism, and a second-setting (hacking) lever."
+            , para "Automatic-only winding (no manual-wind crown engagement): the oscillating weight drives the pawl lever and transmission wheel to wind the slipping mainspring barrel."
+            , para "Use Service for full disassembly and reassembly checklists with Moebius lubrication points, or open the Parts Catalogue to inspect individual components."
+            ]
+
+        _ ->
+            [ para summaryLine
+            , para "Seiko’s Basic Calibre 61A 21J (Catalog No. 61-00-1, Skyliner 6100-8000) is a 12-ligne (27.0 mm × 3.55 mm) manual-wind, time-only, 21-jewel caliber beating at 21,600 vibrations per hour (3 Hz) with sweep center seconds, Diashock on the balance, and Diafix cap jewels on the third and escape wheels."
+            , para "Turning the crown in the In position manually winds the barrel via the 34T captive crown wheel and 52T ratchet wheel; pulling the crown to click 1 sets the hands while the non-hacking sweep seconds continues running."
+            , para "Derived from Arkham’s MIT-licensed Seiko 7009A Movement Studio. Includes the verified Seiko 6100A going train (84:12 / 80:10 / 60:8 / 96:8), fixed-end 0401525 mainspring in Ø 9.5 mm barrel, manual-wind 111 614 bridge, four Diafix settings, and interactive disassembly, reassembly & lubrication checklists."
+            ]
+
+
 view : Int -> State -> Html Msg
-view selectedStep state =
+view =
+    viewFor Caliber.default
+
+
+viewFor : Caliber.Spec -> Int -> State -> Html Msg
+viewFor spec selectedStep state =
     let
         modal heading children =
             div [ class "veil" ]
@@ -172,12 +241,8 @@ view selectedStep state =
             text ""
 
         Info ->
-            modal "Reconstruction notes · Seiko 6100A"
-                [ para "Seiko’s Basic Calibre 61A 21J (Catalog No. 61-00-1, Skyliner 6100-8000) is a 12-ligne (27.0 mm × 3.55 mm) manual-wind, time-only, 21-jewel caliber beating at 21,600 vibrations per hour (3 Hz) with sweep center seconds, Diashock on the balance, and Diafix cap jewels on the third and escape wheels."
-                , para "The balance model integrates spring motion, friction and impulse work. Turning the crown in the In position manually winds the barrel via the 34T captive crown wheel and 52T ratchet wheel; pulling the crown to click 1 sets the hands while the non-hacking sweep seconds continues running."
-                , para "In Escapement → Dynamics, drag and release the brass rim, cut impulse, or adjust friction. In Back, select Mainspring barrel to inspect the spring pack or wind the crown. The speaker plays synthesized escapement impacts."
-                , para "Derived from Arkham’s MIT-licensed Seiko 7009A Movement Studio. Includes the verified Seiko 6100A going train (84:12 / 80:10 / 60:8 / 96:8), fixed-end 0401525 mainspring in Ø 9.5 mm barrel, clean manual-wind 111 614 bridge with captive 34T crown wheel and 52T ratchet, four Diafix cap-jewel settings, authentic SEIKO 6100A bridge engravings, and an interactive Service reassembly & lubrication checklist."
-                ]
+            modal ("Reconstruction notes · " ++ spec.brand ++ " " ++ spec.code)
+                (notesFor spec)
 
         Failure problem ->
             modal "Parts catalogue"
@@ -196,12 +261,12 @@ view selectedStep state =
             in
             section [ class "manual-pane" ]
                 [ div [ class "manual-head" ]
-                    [ span [] [ text "Seiko 61A 21J · Parts Catalogue (61-00-1)" ]
+                    [ span [] [ text (spec.brand ++ " " ++ spec.code ++ " · Parts Catalogue") ]
                     , button [ class "tool", onClick Close, title "Close catalogue", attribute "aria-label" "Close catalogue" ] [ text "×" ]
                     ]
                 , div [ class "sheet" ]
                     [ div [ class "list", style "padding" "16px", style "overflow-y" "auto", style "width" "100%" ]
-                        (List.map entryRow Catalogue.entries)
+                        (List.map entryRow spec.catalogue)
                     ]
-                , guideNav selectedStep
+                , guideNavFor spec selectedStep
                 ]
