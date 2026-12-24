@@ -54,7 +54,7 @@ moduleSize pair =
     2 * (pitch pair).wheel / toFloat pair.wheel
 
 
-motion : Float -> { cannon : Float, minute : Float, hour : Float, intermediate : Float, dateWheel : Float }
+motion : Float -> { cannon : Float, minute : Float, hour : Float }
 motion seconds =
     let
         input =
@@ -65,11 +65,8 @@ motion seconds =
 
         hourPosition =
             mesh hour idler
-
-        intermediate =
-            mesh calendar hourPosition
     in
-    { cannon = input, minute = idler, hour = hourPosition, intermediate = intermediate, dateWheel = mesh dateWheel intermediate }
+    { cannon = input, minute = idler, hour = hourPosition }
 
 
 fourth : Int -> Pair

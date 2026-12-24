@@ -7,4 +7,4 @@ type alias Profile =
 
 reference : Profile
 reference =
-    Profile "Seiko 7009A" 27.4 4.9 21600 17
+    Profile "Seiko 6100A" 27.0 3.55 21600 21

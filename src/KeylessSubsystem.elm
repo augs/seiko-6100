@@ -397,7 +397,7 @@ windingStemPart =
                 }
     in
     { id = "winding-stem"
-    , reference = "354 022"
+    , reference = "354 615"
     , name = "Winding stem (square drive & groove)"
     , catalogueStep = 55
     , material = HardenedSteel
@@ -563,7 +563,7 @@ clutchWheelPart =
                 }
     in
     { id = "clutch-wheel"
-    , reference = "282 003"
+    , reference = "282 615"
     , name = "Clutch wheel (18 face teeth / 4 date ramps)"
     , catalogueStep = 56
     , material = HardenedSteel
@@ -692,7 +692,7 @@ yokePart =
             Transform { x = 0, y = 0, z = 0, rz = Layout.stemDirection, solid = Cut body [ pivotBore ] }
     in
     { id = "yoke"
-    , reference = "384 007"
+    , reference = "384 611"
     , name = "Yoke with integral spring tail (Fig. 52)"
     , catalogueStep = 52
     , material = HardenedSteel
@@ -877,7 +877,7 @@ settingLeverPart =
             Transform { x = 0, y = 0, z = 0, rz = Layout.stemDirection, solid = Cut body [ axleBore, Machining.spotface settingAxleLocal (leverZ + 0.14) 0.44 0.028 ] }
     in
     { id = "setting-lever"
-    , reference = "383 005"
+    , reference = "383 612"
     , name = "Setting lever (3-arm cam · Fig. 53)"
     , catalogueStep = 53
     , material = HardenedSteel
@@ -939,7 +939,7 @@ settingLeverSpringPart =
                 }
     in
     { id = "setting-lever-spring"
-    , reference = "388 003 / 012 424"
+    , reference = "388 612 / 022 662"
     , name = "Setting lever spring plate (photo-exact)"
     , catalogueStep = 51
     , material = NickelSilver
@@ -1000,7 +1000,7 @@ cannonPinionPart =
             Transform { x = 0, y = 0, z = 0, rz = Layout.stemDirection, solid = Fuse [ pinion, sleeve ] }
     in
     { id = "cannon-pinion"
-    , reference = "225 005"
+    , reference = "225 612"
     , name = "Cannon pinion (16T hollow sleeve)"
     , catalogueStep = 24
     , material = HardenedSteel
@@ -1072,7 +1072,7 @@ minuteWheelPart =
             Transform { x = mx, y = my, z = 0, rz = 0, solid = Fuse [ wheel, pinion ] }
     in
     { id = "minute-wheel"
-    , reference = "261 006"
+    , reference = "261 615"
     , name = "Minute wheel (48T solid-web / 12L)"
     , catalogueStep = 23
     , material = HardenedSteel
@@ -1140,7 +1140,7 @@ hourWheelPart =
                 }
     in
     { id = "hour-wheel"
-    , reference = "271 007"
+    , reference = "271 612"
     , name = "Hour wheel (48T solid-web + pipe)"
     , catalogueStep = 14
     , material = HardenedSteel
@@ -1198,17 +1198,11 @@ rules =
     , { partA = "minute-wheel", partB = "hour-wheel", kind = SlidingContact, description = "12L minute pinion driving 48T hour wheel (4:1 -> 12:1)" }
     , { partA = "setting-lever", partB = "yoke", kind = SlidingContact, description = "383 005 cam bears on the sprung 384 007 follower" }
     , { partA = "yoke", partB = "clutch-wheel", kind = SlidingContact, description = "384 007 shoe bears on the cheeks of the 282 003 groove" }
-    , { partA = "setting-lever", partB = "winding-stem", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "383 005 arm engages 354 022 setting neck cleanly" }
-    , { partA = "main-plate", partB = "date-dial", kind = MustNotTouch { minClearanceMm = 0.01 }, description = "Date ring clears dial-side posts" }
-    , { partA = "main-plate", partB = "day-disk-star", kind = MustNotTouch { minClearanceMm = 0.01 }, description = "Day disk clears dial-side posts" }
-    , { partA = "setting-lever-spring", partB = "date-dial-guard", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "Guard clears the setting spring" }
-    , { partA = "setting-lever-spring", partB = "date-dial", kind = MustNotTouch { minClearanceMm = 0.015 }, description = "Date ring runs above the spring and screw head" }
-    , { partA = "setting-lever-spring", partB = "day-disk-star", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "Day disk clears the setting spring" }
-    , { partA = "setting-lever-spring", partB = "day-jumper", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "Day jumper clears the setting spring" }
-    , { partA = "setting-lever-spring", partB = "yoke", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "388 003 cover plate retains 384 007 yoke with axial freedom" }
-    , { partA = "setting-lever-spring", partB = "setting-lever", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "388 003 cover plate retains 383 005 setting lever with axial freedom" }
-    , { partA = "clutch-wheel", partB = "minute-wheel", kind = MustNotTouch { minClearanceMm = 0.2 }, description = "In Run/Date/Push, 282 003 clutch clears 261 006 minute wheel" }
-    , { partA = "cannon-pinion", partB = "center-wheel", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "225 005 cannon pinion sits cleanly on dial side below 224 007 center wheel" }
+    , { partA = "setting-lever", partB = "winding-stem", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "383 612 arm engages 354 615 setting neck cleanly" }
+    , { partA = "setting-lever-spring", partB = "yoke", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "388 612 cover plate retains 384 611 yoke with axial freedom" }
+    , { partA = "setting-lever-spring", partB = "setting-lever", kind = MustNotTouch { minClearanceMm = 0.02 }, description = "388 612 cover plate retains 383 612 setting lever with axial freedom" }
+    , { partA = "clutch-wheel", partB = "minute-wheel", kind = MustNotTouch { minClearanceMm = 0.2 }, description = "In Run/Wind, 282 615 clutch clears 261 615 minute wheel" }
+    , { partA = "cannon-pinion", partB = "center-wheel", kind = MustNotTouch { minClearanceMm = 0.04 }, description = "225 612 cannon pinion sits cleanly on dial side below 224 613 center wheel" }
     ]
 
 

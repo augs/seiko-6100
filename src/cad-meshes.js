@@ -1,39 +1,19 @@
 import * as T from "three";
 import { packRibbon } from "./spring-pack.js";
 import { imprint } from "./marks.js";
-import {
-  bendReturn,
-  dateJumperPoint,
-  returnRig,
-  weekdayPoint,
-} from "../cad/returns.mjs";
+import { bendReturn, returnRig } from "../cad/returns.mjs";
 import { bendClick, deform } from "./service-motion.js";
-import {
-  pawlGeometry,
-  pawlPose,
-  flexPawl,
-  releasePawl,
-} from "../cad/pawls.mjs";
 import { ratchetCycle } from "../cad/ratchet.mjs";
 import { smoothNormals } from "./normals.js";
 
 const deformingParts = new Set([
   "yoke",
   "pallet-screws",
-  "date-jumper",
   "click-assembly",
   "upper-diashock-spring",
   "lower-diashock-spring",
 ]);
-const deformingRoles = new Set([
-  "weekday-leaf",
-  "weekday-tip",
-  "spring-a",
-  "spring-b",
-  "pawl-leaf",
-  "hairspring",
-  "mainspring",
-]);
+const deformingRoles = new Set(["hairspring", "mainspring"]);
 
 // Pieces bent in place need private buffers; the rest share the bundle's.
 export const deforms = (id, role) =>
@@ -212,19 +192,6 @@ export function flex(mesh, origin, angle) {
   normal.needsUpdate = true;
 }
 
-function seatPawls(mesh, geometry, lever, wheel, release) {
-  const key = [
-    lever.radians,
-    ...lever.translation,
-    wheel?.radians,
-    release,
-  ].join();
-  if (mesh.userData.phase === key) return;
-  const pose = release ?? pawlPose(geometry, lever, wheel);
-  const move = release ? releasePawl : flexPawl;
-  deform(mesh, key, (x, y, z) => [...move(geometry, pose, x, y), z]);
-}
-
 function benchLayer(id, role) {
   if (id === "balance-complete") {
     if (role === "rim") return "rim";
@@ -234,20 +201,6 @@ function benchLayer(id, role) {
   if (role === "curb-pins") return "spring";
   if (role === "banking" || id === "pallet-fork") return "fork";
   if (id === "escape-wheel") return "escape";
-}
-
-function liftJumper(mesh, motions) {
-  const shift = motions?.["weekday-tip"]?.translation ?? [0, 0];
-  deform(mesh, shift[0], (x, y, z) => [...weekdayPoint(x, y, shift), z], 0);
-}
-
-function bendDateJumper(mesh, origin, motions) {
-  const angle = motions?.["date-jumper"]?.radians ?? 0;
-  const bend = (x, y, z) => [
-    ...dateJumperPoint(origin.x, origin.y, angle, x, y),
-    z,
-  ];
-  deform(mesh, angle, bend, 0);
 }
 
 // Rotate each screw of a multi-screw part about its own axis.
@@ -279,11 +232,7 @@ function flexReturn(mesh, rig, motions) {
 // Bend the sprung pieces in place. Returns false for rigid pieces.
 export function deformPiece(mesh, origin, motions, rig, springPack) {
   const { cadId: id, role } = mesh.userData;
-  if (id === "yoke" || role === "spring-a" || role === "spring-b")
-    flexReturn(mesh, rig, motions);
-  else if (role === "weekday-leaf" || role === "weekday-tip")
-    liftJumper(mesh, motions);
-  else if (id === "date-jumper") bendDateJumper(mesh, origin, motions);
+  if (id === "yoke") flexReturn(mesh, rig, motions);
   else if (role === "mainspring") packRibbon(mesh, origin, springPack);
   else return false;
   return true;
@@ -319,10 +268,6 @@ export class CadMeshes {
     this.cycle = ratchetCycle(
       world.cad.parts.find((p) => p.id === "click-assembly"),
       world.cad.parts.find((p) => p.id === "ratchet-wheel"),
-    );
-    this.pawls = pawlGeometry(
-      world.cad.parts.find((p) => p.id === "magic-lever"),
-      world.cad.parts.find((p) => p.id === "second-reduction"),
     );
     this.pieces = new Map();
     for (const [id, part] of Object.entries(bundle.meshes)) {
@@ -399,8 +344,6 @@ export class CadMeshes {
       );
       mesh.userData.cadId = id;
       mesh.userData.role = role;
-      mesh.userData.dayFace =
-        id === "day-disk-star" && piece.color !== 0xa3a19d;
       const origin = new T.Vector3(part.pivotX, part.pivotY, 0);
       const pivot = new T.Group();
       pivot.position.copy(origin);
@@ -411,7 +354,6 @@ export class CadMeshes {
         pivot.name = "crown";
       if (id === "crown-cap" && piece.positions.length > 0)
         this.named.set("crown-cap", mesh);
-      if (id === "oscillating-weight") pivot.name = "weight";
       if (id === "click-assembly")
         this.blade = {
           mesh,
@@ -423,32 +365,21 @@ export class CadMeshes {
     return group;
   }
 
-  pose(frame, release) {
+  pose(frame) {
     const { motions } = frame.cad;
     const ratchetMotion = motions["ratchet-wheel"];
     for (const { id, role, mesh, origin, pivot } of this.entries) {
       if (id === "dial-feet") pivot.visible = frame.visibility?.dial !== false;
-      if (mesh.userData.dayFace)
-        pivot.visible = frame.visibility?.day !== false;
-      if (role === "stud" || role === "bearing-core" || role === "bearing-head")
-        continue;
+      if (role === "stud") continue;
       if (role === "hairspring") {
         flex(mesh, origin, motions[id].radians);
         continue;
       }
       if (deformPiece(mesh, origin, motions, this.returns, frame.springPack)) {
-        // The eye follows the arbor even when the outer bridle slips.
+        // The eye follows the arbor.
         if (role === "mainspring") poseJoint(pivot, origin, ratchetMotion);
         continue;
       }
-      if (role === "pawl-leaf" && motions[id])
-        seatPawls(
-          mesh,
-          this.pawls,
-          motions[id],
-          motions["second-reduction"],
-          release,
-        );
       const joint = motions[role] ?? motions[id];
       if (joint) poseJoint(pivot, origin, joint);
     }

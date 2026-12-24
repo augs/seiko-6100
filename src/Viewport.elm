@@ -1,8 +1,6 @@
 module Viewport exposing (Msg(..), State, XY, advance, animated, initial, render, reset, side, update, view, world)
 
-import AutomaticSubsystem
 import CadScene
-import CalendarStudy
 import Crown
 import Dict exposing (Dict)
 import Dynamics
@@ -36,7 +34,6 @@ type alias Hit =
 type Action
     = Pan
     | Orbit
-    | Wind
     | SetTime
 
 
@@ -57,11 +54,8 @@ type alias State =
     , zoom : Float
     , pan : XY
     , spread : Float
-    , rotor : Winding.State
-    , fittingRotor : Bool
+    , winding : Winding.State
     , crown : Crown.State
-    , discOpacity : Int
-    , turnover : Maybe CalendarStudy.State
     , points : Dict Int XY
     , drag : Maybe Drag
     , spot : XY
@@ -81,10 +75,7 @@ type Msg
     | Flip
     | Home
     | CrownAction Crown.Action
-    | Spin Float
-    | FitRotor
-    | Turnover (Maybe CalendarStudy.State)
-    | DiscOpacity String
+    | WindTurns Float
     | Light Float Float
 
 
@@ -97,6 +88,7 @@ world =
         ]
 
 
+initial : State
 initial =
     State
         1000
@@ -107,10 +99,7 @@ initial =
         (XY 0 0)
         0
         Winding.initial
-        False
         Crown.initial
-        100
-        Nothing
         Dict.empty
         Nothing
         (XY 0 0)
@@ -146,9 +135,7 @@ side dial v =
 
 reset exploded v =
     { v
-        | fittingRotor = False
-        , turnover = Nothing
-        , aim =
+        | aim =
             Just
                 (if exploded then
                     let
@@ -173,24 +160,8 @@ target exploded v =
         0
 
 
-{-| In-plane component of Earth gravity `(0, -1, 0)` transformed into the movement's
-local frame under `R_YXZ(v.x, v.y, 0)^T`. Disabled in Exploded view.
--}
-gravityInPlane : Bool -> State -> ( Float, Float )
-gravityInPlane exploded v =
-    if exploded || v.fittingRotor then
-        ( 0, 0 )
-
-    else
-        ( 0, -(cos v.x) )
-
-
 animated exploded v =
-    let
-        ( gx, gy ) =
-            gravityInPlane exploded v
-    in
-    v.spot /= v.lightTarget || v.spread /= target exploded v || v.aim /= Nothing || Winding.active gx gy v.rotor || Crown.moving v.crown || Maybe.withDefault False (Maybe.map .playing v.turnover)
+    v.spot /= v.lightTarget || v.spread /= target exploded v || v.aim /= Nothing || Crown.moving v.crown
 
 
 advance dt exploded v =
@@ -212,21 +183,11 @@ advance dt exploded v =
         nearest start goal =
             start - Geometry.tau * toFloat (round ((start - goal) / Geometry.tau))
 
-        ( gx, gy ) =
-            gravityInPlane exploded v
-
         next =
             { v
                 | spread = ease v.spread end
                 , spot = XY (ease v.spot.x v.lightTarget.x) (ease v.spot.y v.lightTarget.y)
-                , rotor =
-                    if v.drag /= Nothing && Maybe.map .action v.drag == Just Wind then
-                        v.rotor
-
-                    else
-                        Winding.advanceWithGravity gx gy dt v.rotor
                 , crown = Crown.advance dt v.crown
-                , turnover = Maybe.map (CalendarStudy.advance dt) v.turnover
             }
     in
     case v.aim of
@@ -315,8 +276,28 @@ magnify k v =
     { v | zoom = clamp 0.42 5 (v.zoom * k) }
 
 
+applyCrown : Float -> Crown.Action -> State -> State
+applyCrown elapsed action v =
+    let
+        nextCrown =
+            Crown.update elapsed action v.crown
+
+        deltaTurns =
+            nextCrown.windTurns - v.crown.windTurns
+    in
+    { v
+        | crown = nextCrown
+        , winding =
+            if deltaTurns > 0 then
+                Winding.wind (deltaTurns * Geometry.tau) v.winding
+
+            else
+                v.winding
+    }
+
+
 update : Float -> Msg -> Bool -> String -> State -> ( State, Maybe String )
-update elapsed msg exploded selected v =
+update elapsed msg exploded _ v =
     let
         done state =
             ( state, Nothing )
@@ -328,22 +309,6 @@ update elapsed msg exploded selected v =
 
                 dy =
                     pos.y - prev.y
-
-                angle p =
-                    let
-                        localY =
-                            (d.origin.y - p.y) / cos v.x
-
-                        localX =
-                            (p.x - d.origin.x - localY * sin v.x * sin v.y) / cos v.y
-                    in
-                    atan2 localY localX
-
-                diff =
-                    angle pos - angle prev
-
-                delta =
-                    atan2 (sin diff) (cos diff)
             in
             case d.action of
                 Orbit ->
@@ -351,19 +316,10 @@ update elapsed msg exploded selected v =
                         | aim = Nothing
                         , x = v.x + dy * 0.008
                         , y = v.y + dx * 0.008
-                        , rotor =
-                            if exploded || v.fittingRotor then
-                                v.rotor
-
-                            else
-                                Winding.kick (-dx * 0.08 * cos v.x - dy * 0.035) v.rotor
                     }
 
                 Pan ->
                     { v | pan = XY (v.pan.x + dx) (v.pan.y - dy) }
-
-                Wind ->
-                    { v | rotor = Winding.rotate delta (Winding.spin 0 v.rotor) }
 
                 SetTime ->
                     let
@@ -379,7 +335,7 @@ update elapsed msg exploded selected v =
                         totalAcross =
                             -totalX * d.axis.y + totalY * d.axis.x
                     in
-                    { v | crown = Crown.update elapsed (Crown.Drag totalAlong totalAcross) v.crown }
+                    applyCrown elapsed (Crown.Drag totalAlong totalAcross) v
     in
     case msg of
         Resize w h ->
@@ -394,7 +350,7 @@ update elapsed msg exploded selected v =
 
         Home ->
             if not exploded && cos v.x * cos v.y < 0 then
-                done { v | fittingRotor = False, turnover = Nothing, aim = Just (XY 0 pi), zoom = 1, pan = XY 0 0 }
+                done { v | aim = Just (XY 0 pi), zoom = 1, pan = XY 0 0 }
 
             else
                 done (reset exploded v)
@@ -405,31 +361,15 @@ update elapsed msg exploded selected v =
         Light x y ->
             done { v | lightTarget = XY (clamp -1 1 (2 * x / v.width - 1)) (clamp -1 1 (1 - 2 * y / v.height)) }
 
-        Spin velocity ->
-            done { v | rotor = Winding.spin velocity v.rotor, fittingRotor = False }
-
-        FitRotor ->
-            if v.fittingRotor then
-                done { v | fittingRotor = False }
-
-            else
-                let
-                    delta =
-                        AutomaticSubsystem.fittingAngle - v.rotor.angle
-
-                    turn =
-                        atan2 (sin delta) (cos delta)
-                in
-                done { v | rotor = Winding.rotate turn (Winding.spin 0 v.rotor), fittingRotor = True, aim = Just (XY 0 0), zoom = 1, pan = XY 0 0 }
-
-        DiscOpacity value ->
-            done { v | discOpacity = String.toInt value |> Maybe.withDefault 100 |> clamp 0 100 }
-
-        Turnover next ->
-            done { v | turnover = next }
+        WindTurns turns ->
+            done
+                { v
+                    | crown = Crown.update elapsed (Crown.WindCrown turns) v.crown
+                    , winding = Winding.wind (turns * Geometry.tau) v.winding
+                }
 
         CrownAction action ->
-            done { v | crown = Crown.update elapsed action v.crown }
+            done (applyCrown elapsed action v)
 
         Down hit ->
             let
@@ -437,10 +377,7 @@ update elapsed msg exploded selected v =
                     if hit.shift || hit.button == 2 then
                         Pan
 
-                    else if selected == "rotor" && List.member "weight" hit.names then
-                        Wind
-
-                    else if not exploded && v.turnover == Nothing && List.member "crown" hit.names then
+                    else if not exploded && List.member "crown" hit.names then
                         SetTime
 
                     else
@@ -452,8 +389,6 @@ update elapsed msg exploded selected v =
                 stemAxisZ =
                     -1.04 + 8 * Train.moduleSize Train.cannon
 
-                -- Project 3D winding stem axis into 2D screen space so dragging OUTWARD pulls out
-                -- and dragging INWARD pushes back in from ANY camera angle!
                 p0 =
                     project v 0 ( 0, 0, stemAxisZ )
 
@@ -480,14 +415,7 @@ update elapsed msg exploded selected v =
             in
             done
                 { v
-                    | fittingRotor = v.fittingRotor && action /= Wind
-                    , rotor =
-                        if action == Wind then
-                            Winding.spin 0 v.rotor
-
-                        else
-                            v.rotor
-                    , crown = Crown.update elapsed (Crown.Release False) v.crown
+                    | crown = Crown.update elapsed (Crown.Release False) v.crown
                     , points = Dict.insert hit.contact.id hit.contact.pos v.points
                     , drag =
                         if Dict.isEmpty v.points then
@@ -536,8 +464,7 @@ update elapsed msg exploded selected v =
 
                         Nothing ->
                             Nothing
-            in
-            let
+
                 released =
                     { v | drag = Nothing, points = Dict.remove contact.id v.points }
             in
@@ -545,19 +472,19 @@ update elapsed msg exploded selected v =
                 Just d ->
                     if d.action == SetTime then
                         let
-                            final =
+                            moved =
                                 case Dict.get contact.id v.points of
                                     Just prev ->
                                         if prev /= contact.pos then
-                                            (move d prev contact.pos).crown
+                                            move d prev contact.pos
 
                                         else
-                                            v.crown
+                                            released
 
                                     Nothing ->
-                                        v.crown
+                                        released
                         in
-                        done { released | crown = Crown.update elapsed (Crown.Release (pick /= Nothing)) final }
+                        done (applyCrown elapsed (Crown.Release (pick /= Nothing)) { moved | drag = Nothing, points = released.points })
 
                     else
                         ( released, pick )
@@ -580,24 +507,11 @@ cadBarrelWorld =
 view : Profile -> Dynamics.State -> String -> List String -> Bool -> Bool -> State -> Html Msg
 view p physics selected hidden cutaway exploded v =
     let
-        driver =
-            selected == "stem" && Maybe.map .cover v.turnover == Just Crown.Driver
-
         bare =
-            selected == "stem" && v.turnover == Nothing && v.crown.cover == Crown.Bare
-
-        roll =
-            if driver then
-                -Layout.stemDirection
-
-            else
-                0
+            selected == "stem" && v.crown.cover == Crown.Bare
 
         unit =
-            if driver then
-                scale { v | spread = 0 } * 2.2
-
-            else if cutaway then
+            if cutaway then
                 scale { v | spread = 0 } * 2.26
 
             else
@@ -607,24 +521,7 @@ view p physics selected hidden cutaway exploded v =
             center v
 
         position =
-            if driver then
-                let
-                    ( x, y ) =
-                        Layout.dateWheel
-
-                    u =
-                        x * cos roll - y * sin roll
-
-                    w =
-                        x * sin roll + y * cos roll
-
-                    z =
-                        -1.4
-                in
-                Geometry.vec [ v.pan.x / unit - u * cos v.y - (w * sin v.x + z * cos v.x) * sin v.y, v.pan.y / unit - w * cos v.x + z * sin v.x, 0 ]
-
-            else
-                Geometry.vec [ (c.x - v.width / 2) / unit, (v.height / 2 - c.y) / unit - 0.32, 0 ]
+            Geometry.vec [ (c.x - v.width / 2) / unit, (v.height / 2 - c.y) / unit - 0.32, 0 ]
 
         frame =
             if exploded then
@@ -632,25 +529,22 @@ view p physics selected hidden cutaway exploded v =
                     crown =
                         v.crown
                 in
-                E.object (( "pose", Movement.pose p physics v.rotor { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frame v v.exhibit)
+                E.object (( "pose", Movement.pose p physics v.winding { crown | cover = Crown.Dial } ) :: ( "numbered", E.bool (v.exhibit.mode == Exploded.Stack) ) :: Exploded.frame v v.exhibit)
 
             else
                 E.object
                     [ ( "pose"
                       , Movement.pose p
                             physics
-                            v.rotor
-                            (if selected == "stem" && v.turnover /= Nothing then
-                                CalendarStudy.at ((Dynamics.sample physics).release * 3600 / toFloat p.rate) (Maybe.withDefault CalendarStudy.initial v.turnover)
-
-                             else if List.member selected [ "all", "pointers", "dial", "calendar", "stem" ] then
+                            v.winding
+                            (if List.member selected [ "all", "pointers", "dial", "stem" ] then
                                 v.crown
 
                              else
                                 Crown.update 0 (Crown.Reveal Crown.Dial) v.crown
                             )
                       )
-                    , ( "rotation", Geometry.vec [ v.x, v.y, roll ] )
+                    , ( "rotation", Geometry.vec [ v.x, v.y, 0 ] )
                     , ( "position", position )
                     , ( "width", E.float (v.width / unit) )
                     , ( "height", E.float (v.height / unit) )
@@ -658,22 +552,11 @@ view p physics selected hidden cutaway exploded v =
                     , ( "crownFlash", E.float (v.crown.snap ^ 2) )
                     , ( "spot", Geometry.vec [ v.spot.x, v.spot.y ] )
                     , ( "selected", E.string selected )
-                    , ( "discOpacity"
-                      , E.float
-                            (if selected == "calendar" then
-                                toFloat v.discOpacity / 100
-
-                             else
-                                1
-                            )
-                      )
+                    , ( "discOpacity", E.float 1 )
                     , ( "hidden"
                       , E.list E.string
-                            (if driver then
-                                "4" :: "5" :: hidden
-
-                             else if bare then
-                                List.map String.fromInt [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 25 ] ++ hidden
+                            (if bare then
+                                List.map String.fromInt [ 1, 2, 3 ] ++ hidden
 
                              else
                                 hidden
@@ -681,7 +564,7 @@ view p physics selected hidden cutaway exploded v =
                       )
                     , ( "tint"
                       , E.float
-                            (if cutaway || bare || v.turnover /= Nothing then
+                            (if cutaway || bare then
                                 0
 
                              else

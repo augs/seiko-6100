@@ -1,4 +1,4 @@
-import { posedDateJumper, posedReturns, posedYoke } from "./returns.mjs";
+import { posedYoke } from "./returns.mjs";
 
 // Pivots and translations are in the movement frame (mm), before display explosion.
 export function moveSolid(oc, shape, part, joint) {
@@ -20,22 +20,12 @@ export function moveSolid(oc, shape, part, joint) {
 const tau = 2 * Math.PI;
 const radians = (degrees) => (degrees * tau) / 360;
 
-// Independent expected outputs: stem travel, clutch travel, day and date pitches, minutes set.
+// Independent expected outputs: stem travel, clutch travel, minutes set.
 const commands = {
-  run: [0, 0, 0, 0, 0],
-  push: [-0.25, 0, 1, 0, 0],
-  release: [0, 0, 1, 0, 0],
-  "date-stop": [0.48, 0.55, 0, 0, 0],
-  date: [0.48, 0.55, 0, 1, 0],
-  "time-stop": [0.96, -0.54, 0, 0, 0],
-  time: [0.96, -0.54, 0, 0, 15],
-  reverse: [0.96, -0.54, 0, 0, -15],
-  locked: [0.48, 0.55, 0, 0, 0],
-  midnight: [0.96, -0.54, 1, 1, 60],
-  rollover: [0.96, -0.54, 2, 1, 180],
-  "reverse-midnight": [0.96, -0.54, 0, 0, -240],
-  "return-midnight": [0.96, -0.54, 2, 1, 0],
-  "repeat-midnight": [0.96, -0.54, 4, 2, 240],
+  run: [0, 0, 0],
+  "time-stop": [0.96, -0.54, 0],
+  time: [0.96, -0.54, 15],
+  reverse: [0.96, -0.54, -15],
 };
 
 export const requiredDrives = [
@@ -56,8 +46,6 @@ export function driveChecks(
   derive = (shape) => shape,
 ) {
   const poses = new Map(assembly.drivePoses.map((p) => [p.id, p.motions]));
-  // Several commands leave both members at exactly the same detent.
-  // Check each distinct pair of transforms once per assembly.
   const measured = new Map();
   return new Map(requiredDrives.map((id) => ["drive-" + id, () => check(id)]));
 
@@ -72,37 +60,21 @@ export function driveChecks(
       if (!moved.has(name))
         moved.set(
           name,
-          name === "date-jumper" && joints[name]?.radians
-            ? posedDateJumper(oc, build, parts.get(name), joints[name].radians)
-            : name === "yoke" && joints.yoke?.radians
-              ? posedYoke(oc, build, parts.get(name), joints.yoke)
-              : name === "day-return-springs" && joints["spring-a"]?.radians
-                ? posedReturns(oc, build, assembly.parts, joints)
-                : derive(
-                    moveSolid(
-                      oc,
-                      solids.get(name),
-                      parts.get(name),
-                      joints[name],
-                    ),
-                    solids.get(name),
-                    "move",
-                    joints[name] ?? null,
-                    parts.get(name).pivotX,
-                    parts.get(name).pivotY,
-                  ),
+          name === "yoke" && joints.yoke?.radians
+            ? posedYoke(oc, build, parts.get(name), joints.yoke)
+            : derive(
+                moveSolid(oc, solids.get(name), parts.get(name), joints[name]),
+                solids.get(name),
+                "move",
+                joints[name] ?? null,
+                parts.get(name).pivotX,
+                parts.get(name).pivotY,
+              ),
         );
       return moved.get(name);
     };
     const pair = (a, b, low, high, volume = 1e-5) => {
-      const key = JSON.stringify([
-        a,
-        b,
-        joints[a],
-        joints[b],
-        joints["spring-a"],
-        joints["spring-b"],
-      ]);
+      const key = JSON.stringify([a, b, joints[a], joints[b]]);
       if (!measured.has(key))
         measured.set(key, measurePair(oc, shape(a), shape(b), false));
       const m = measured.get(key);
@@ -122,11 +94,10 @@ export function driveChecks(
     let note;
     if (!joints) failures.push(`Missing CAD drive sample ${id}`);
     else if (commands[id]) {
-      const [stem, clutch, day, date, minutes] = commands[id];
-      const correction = id === "date" ? 1 : 0;
+      const [stem, clutch, minutes] = commands[id];
       const cannon = (minutes * tau) / 60;
-      const atDate = stem === 0.48,
-        atTime = stem === 0.96;
+      const atTime = stem === 0.96;
+      const windSpin = id === "run" ? tau : 0;
       for (const [name, travel] of [
         ["winding-stem", stem],
         ["crown-cap", stem],
@@ -143,12 +114,11 @@ export function driveChecks(
             travel * v,
           );
         });
-        angle(name, (correction * tau) / 4 - (cannon * 16) / 18);
+        angle(name, windSpin - (cannon * 16) / 18);
       }
       for (const [name, value] of [
-        ["setting-lever", stem < 0 ? -6 : atDate ? 10 : atTime ? 20 : 0],
-        ["yoke", atDate ? 4.095594 : atTime ? -3.966598 : 0],
-        ["day-corrector", stem < 0 ? 16 : 0],
+        ["setting-lever", atTime ? 20 : 0],
+        ["yoke", atTime ? -3.966598 : 0],
       ]) {
         near(
           name,
@@ -156,13 +126,9 @@ export function driveChecks(
           radians(value),
         );
       }
-      angle("day-disk-star", (-day * tau) / 14);
-      angle("date-dial", (date * tau) / 31);
       angle("cannon-pinion", cannon);
       angle("minute-wheel", -cannon / 3);
       angle("hour-wheel", cannon / 12);
-      angle("intermediate-date", -cannon / 6);
-      angle("date-driving-wheel", cannon / 24);
       for (const name of [
         "fourth-wheel",
         "center-wheel",
@@ -173,52 +139,25 @@ export function driveChecks(
       }
       pair("winding-stem", "clutch-wheel", 0.01, 0.04);
       pair("clutch-wheel", "minute-wheel", atTime ? 0 : 0.2, atTime ? 0.06 : 2);
-      pair("clutch-wheel", "day-corrector", 0.01, 1.6);
-      pair("clutch-wheel", "date-dial", atDate ? 0 : 0.1, atDate ? 0.07 : 1.2);
-      if (["run", "push", "date-stop", "time-stop"].includes(id)) {
+      if (["run", "time-stop"].includes(id)) {
         pair("winding-stem", "crown-cap", 0, 0.001);
         pair("crown-cap", "crown-gasket", 0, 0.001);
         pair("clutch-wheel", "setting-lever-spring", 0.008, 3);
-        pair("yoke", "clutch-wheel", 0, atTime || atDate ? 1e-5 : 0.001, 1e-8);
+        pair("yoke", "clutch-wheel", 0, atTime ? 1e-5 : 0.001, 1e-8);
         pair("main-plate", "yoke", 0.01 - 1e-7, 0.05);
         pair("main-plate", "setting-lever", 0.01, 0.05);
         pair("setting-lever-spring", "yoke", 0.02, 0.05);
         pair("setting-lever-spring", "setting-lever", 0.02, 0.05);
         pair("setting-lever", "winding-stem", 0.02, 0.2);
-        pair("yoke", "setting-lever", 0, atTime || atDate ? 1e-5 : 0.002, 1e-8);
+        pair("yoke", "setting-lever", 0, atTime ? 1e-5 : 0.002, 1e-8);
         pair("winding-stem", "minute-wheel", 0.008, 2);
-        pair("setting-lever", "day-corrector", 0, stem <= 0 ? 0.015 : 2.5);
-        pair("day-return-springs", "day-corrector", 0, 0.005);
-        pair(
-          "day-return-springs",
-          "setting-lever",
-          0,
-          stem <= 0 ? 0.005 : 0.13,
-        );
-        pair("clutch-wheel", "date-dial-guard", 0.02, 1);
       }
-      if (id === "push" || id === "release" || id === "run") {
-        pair(
-          "day-corrector",
-          "day-disk-star",
-          0.008,
-          id === "push" ? 0.03 : 0.12,
-        );
-        pair("day-corrector", "hour-wheel", 0.005, 0.75);
-        pair("day-corrector", "minute-wheel", 0.01, 0.1);
-        pair("day-corrector", "date-dial-guard", 0.01, 0.4);
-      }
-
       if (minutes !== 0) {
         pair("cannon-pinion", "fourth-wheel", 0.02, 0.08);
         pair("cannon-pinion", "minute-wheel", 0, 0.15, 0.0001);
         pair("minute-wheel", "hour-wheel", 0, 0.15, 0.0001);
       }
-      if (day || date || id === "reverse-midnight") {
-        pair("day-disk-star", "hour-wheel", 0.008, 0.08);
-        pair("date-dial", "dial-holding-ring", 0.1, 0.3);
-      }
-      note = `Stem ${stem} mm · clutch ${clutch} mm · ${day}/14 day · ${date}/31 date · ${minutes} min · seconds independent`;
+      note = `Stem ${stem} mm · clutch ${clutch} mm · ${minutes} min · seconds independent`;
     } else if (id === "beat") {
       const center = tau / 21600;
       angle("barrel-complete", -center / 6);
@@ -230,14 +169,15 @@ export function driveChecks(
       pair("third-wheel", "fourth-wheel", 0, 0.1, 0.0001);
       note = "One beat: 1° sweep and half a 15-tooth escape pitch";
     } else {
-      const direction = id === "wind-cw" ? 1 : -1;
-      angle("oscillating-weight", direction * tau);
-      angle("first-reduction", -direction * tau);
-      angle("second-reduction", (8.46 * tau) / 120);
-      angle("ratchet-wheel", (((-8.46 * tau) / 120) * 15) / 62);
-      pair("oscillating-weight", "first-reduction", 0, 0.1, 0.0001);
-      pair("second-reduction", "ratchet-wheel", 0, 0.15, 0.0001);
-      note = "One rotor turn · 8.46 pawl pitches · 15:62 ratchet drive";
+      const expected = id === "wind-cw" ? (tau * 34) / 52 : 0;
+      angle("arbor", expected);
+      angle("ratchet-wheel", expected);
+      angle("ratchet-screw", expected);
+      pair("train-bridge", "ratchet-wheel", 0.025, 0.2);
+      note =
+        id === "wind-cw"
+          ? "One CW crown turn · 34:52 ratchet advance"
+          : "One CCW crown turn · Breguet clutch freewheels";
     }
     return {
       id: `drive-${id}`,

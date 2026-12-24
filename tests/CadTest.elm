@@ -8,7 +8,6 @@ import Diashock
 import EscapementSubsystem
 import Expect
 import Exploded
-import Guard
 import Machining
 import Manual
 import Test exposing (..)
@@ -34,7 +33,7 @@ travel name pose =
 suite : Test
 suite =
     describe "CAD verification subsystem & manual navigation"
-        [ test "Complete Seiko 7009A mechanical caliber defines all 53 parts and subassemblies" <|
+        [ test "Complete Seiko 6100A mechanical caliber defines all 35 parts and subassemblies" <|
             \_ ->
                 EscapementSubsystem.assembly Cad.nominalPerturbation
                     |> .parts
@@ -62,12 +61,6 @@ suite =
                         , "ratchet-wheel"
                         , "ratchet-screw"
                         , "click-assembly"
-                        , "first-reduction"
-                        , "first-reduction-holder"
-                        , "magic-lever"
-                        , "second-reduction"
-                        , "second-reduction-screw"
-                        , "oscillating-weight"
                         , "winding-stem"
                         , "crown-cap"
                         , "crown-gasket"
@@ -78,29 +71,17 @@ suite =
                         , "cannon-pinion"
                         , "minute-wheel"
                         , "hour-wheel"
-                        , "intermediate-date"
-                        , "date-driving-wheel"
-                        , "date-dial"
-                        , "date-jumper"
-                        , "day-disk-star"
                         , "dial-holding-ring"
-                        , "date-dial-guard"
-                        , "guard-screws"
-                        , "day-jumper"
-                        , "day-corrector"
-                        , "day-return-springs"
-                        , "day-snap"
-                        , "driver-screw"
                         , "eccentric-dial-pins"
                         , "dial-feet"
                         ]
-        , test "mating rules cover all 167 verified bearing, joint, gear-mesh, and clearance checks" <|
+        , test "mating rules cover all 110 verified bearing, joint, gear-mesh, and clearance checks" <|
             \_ ->
                 EscapementSubsystem.assembly Cad.nominalPerturbation
                     |> .rules
                     |> List.length
-                    |> Expect.equal 167
-        , test "012 123 enters the stud holder from the side on its bore axis" <|
+                    |> Expect.equal 110
+        , test "022 150 enters the stud holder from the side on its bore axis" <|
             \_ ->
                 let
                     parts =
@@ -160,40 +141,26 @@ suite =
                 in
                 Expect.equal True
                     (List.any ((<) Diashock.lipBore) radii && List.all ((>) Diashock.channelRadius) radii)
-        , test "exploded keyless works includes both fingers, jumpers and return springs" <|
+        , test "exploded keyless works includes motion works, setting levers, stem and clutch" <|
             \_ ->
                 let
                     displayed =
                         Exploded.parts Exploded.Keys
                 in
-                List.filter (\n -> not (List.member n displayed)) [ 7, 9, 13, 15, 19, 21, 22, 56 ]
+                List.filter (\n -> not (List.member n displayed)) [ 3, 14, 23, 24, 50, 51, 52, 53, 55, 56 ]
                     |> Expect.equal []
-        , test "808 005 has 13 distinct circular holes and a separate oblong slot" <|
-            \_ ->
-                let
-                    blank =
-                        (EscapementSubsystem.assembly Cad.nominalPerturbation).parts
-                            |> List.filter (\p -> p.id == "date-dial-guard")
-                            |> List.map .solid
-                in
-                case blank of
-                    [ Cad.Cut (Cad.Prism plate) punches ] ->
-                        Expect.equal ( 13, [ Guard.slot ], 2 ) ( List.length punches, plate.holes, List.length Guard.screws )
-
-                    _ ->
-                        Expect.fail "The guard must be inspectable separately from its screws"
-        , test "CAD crown commands use the real detents; the clutch reverses travel at the time stop" <|
+        , test "CAD crown commands use the 2-position detents (In / Time)" <|
             \_ ->
                 let
                     samples =
                         (EscapementSubsystem.assembly Cad.nominalPerturbation).drivePoses
 
                     detents =
-                        List.filter (\p -> List.member p.id [ "push", "run", "date-stop", "time-stop" ]) samples
+                        List.filter (\p -> List.member p.id [ "run", "time-stop" ]) samples
                 in
-                Expect.equal ( [ 0, -250, 480, 960 ], [ 0, 0, 550, -540 ] )
+                Expect.equal ( [ 0, 960 ], [ 0, -540 ] )
                     ( List.concatMap (travel "winding-stem") detents, List.concatMap (travel "clutch-wheel") detents )
-        , test "a direct pull passes through quickset and retraces the cam when pushed back" <|
+        , test "pulling to Time and pushing back retraces the keyless cam smoothly" <|
             \_ ->
                 let
                     pull position =
@@ -209,9 +176,9 @@ suite =
                         outward |> advance 11 |> pull Crown.In
 
                     stroke state =
-                        List.concatMap (\n -> advance n state |> CadDrive.crown 36000 |> travel "clutch-wheel") [ 0, 2, 5, 7, 8, 10 ]
+                        List.concatMap (\n -> advance n state |> CadDrive.crown 36000 |> travel "clutch-wheel") [ 0, 10 ]
                 in
-                Expect.equal ( [ 0, 222, 550, 70, -148, -540 ], [ -540, -148, 550, 332, 222, 0 ] )
+                Expect.equal ( [ 0, -540 ], [ -540, 0 ] )
                     ( stroke outward, stroke inward )
         , test "thread flanks finish at the head seat in both axial directions" <|
             \_ ->

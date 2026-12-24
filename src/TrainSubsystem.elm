@@ -329,7 +329,7 @@ barrelCompletePart =
                 }
     in
     { id = "barrel-complete"
-    , reference = "201 024"
+    , reference = "205 617"
     , name = "Mainspring barrel complete (84T · SPRON 100)"
     , catalogueStep = 44
     , material = HardenedSteel
@@ -431,7 +431,7 @@ centerWheelPart =
             Cut (Fuse [ wheel, pinion, arbor ]) [ centerBore ]
     in
     { id = "center-wheel"
-    , reference = "224 007"
+    , reference = "224 613"
     , name = "Center wheel and pinion (64T / 14L)"
     , catalogueStep = 49
     , material = GlucydurBrass
@@ -519,7 +519,7 @@ centerCockPart =
             Fuse [ body, upperCenterJewel ]
     in
     { id = "center-cock"
-    , reference = "122 004"
+    , reference = "122 612"
     , name = "Center wheel cock"
     , catalogueStep = 48
     , material = NickelSilver
@@ -567,7 +567,7 @@ centerScrewPart =
             Machining.driverSlot centerScrewPos 0 { radius = rHead, width = 0.31 * rHead, face = 1.591, floor = 1.538 }
     in
     { id = "center-screw"
-    , reference = "012 424"
+    , reference = "022 351"
     , name = "Center wheel cock screw"
     , catalogueStep = 47
     , material = HardenedSteel
@@ -659,7 +659,7 @@ thirdWheelPart =
             Transform { x = tx, y = ty, z = 0, rz = Train.mesh Train.center 0, solid = Fuse [ Cut wheel [ arbor ], Paint 0x00C6CEDB (Cut pinion [ arbor ]), Member 45 "pivot" (Paint 0x00D8DDE6 arbor) ] }
     in
     { id = "third-wheel"
-    , reference = "231 006"
+    , reference = "231 617"
     , name = "Third wheel and pinion (75T / 10L)"
     , catalogueStep = 45
     , material = GlucydurBrass
@@ -779,7 +779,7 @@ fourthWheelPart =
                 }
     in
     { id = "fourth-wheel"
-    , reference = "241 010"
+    , reference = "241 613"
     , name = "Fourth wheel and pinion (84T / 8L)"
     , catalogueStep = 43
     , material = GlucydurBrass
@@ -998,7 +998,7 @@ trainBridgePart =
             Fuse [ body, tube013197, rotorPost, guide, upperThirdJewel, upperEscJewel, upperAutoJewel ]
     in
     { id = "train-bridge"
-    , reference = "112 143"
+    , reference = "111 614"
     , name = "Barrel & train wheel bridge"
     , catalogueStep = 38
     , material = NickelSilver
@@ -1064,7 +1064,7 @@ trainScrewsPart =
             Cut body [ slotCut ]
     in
     { id = "train-screws"
-    , reference = "012 420"
+    , reference = "022 271"
     , name = "Train bridge screws (3 pcs)"
     , catalogueStep = 37
     , material = HardenedSteel
@@ -1125,7 +1125,7 @@ ratchetWheelPart =
             Transform { x = bx, y = by, z = 0, rz = Train.mesh Train.barrel 0, solid = Cut disc [ arborHole, Cylinder { x = 0, y = 0, zMin = 2.875, radius = 1.85, height = 0.04, bore = 1.48 } ] }
     in
     { id = "ratchet-wheel"
-    , reference = "285 013"
+    , reference = "285 613"
     , name = "Ratchet wheel (62T)"
     , catalogueStep = 36
     , material = HardenedSteel
@@ -1192,7 +1192,7 @@ ratchetScrewPart =
             Machining.driverSlot barrelXY (Layout.orientation - degrees 69) { radius = rBoss, width = 0.31, face = 3.2, floor = 2.991 }
     in
     { id = "ratchet-screw"
-    , reference = "012 919"
+    , reference = "022 380"
     , name = "Ratchet wheel screw (wide brim)"
     , catalogueStep = 35
     , material = HardenedSteel
@@ -1327,7 +1327,7 @@ clickAssemblyPart =
             toMm Click.socket
     in
     { id = "click-assembly"
-    , reference = "381 004"
+    , reference = "382 612"
     , name = "Click (vertical spring-steel leaf)"
     , catalogueStep = 42
     , material = HardenedSteel

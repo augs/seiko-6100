@@ -607,14 +607,6 @@ export class CadStage extends HTMLElement {
           this.returns,
           v.springPack,
         );
-        if (id === "date-driving-wheel" && mesh.userData.role) {
-          const delta = v.drive?.motions[mesh.userData.role]?.radians;
-          mesh.rotation.z = delta == null ? 0 : delta - joint.radians;
-          mesh.position
-            .copy(entry.origin)
-            .negate()
-            .applyQuaternion(mesh.quaternion);
-        }
         const pin = mesh.userData.pin;
         if (pin) {
           mesh.rotation.z = v.dialMount.turn;
@@ -656,7 +648,7 @@ export class CadStage extends HTMLElement {
       }
 
       // Apply exact dynamic pose rotation around part arbor
-      if (id === "yoke" || id === "date-jumper") entry.pivot.rotation.z = 0;
+      if (id === "yoke") entry.pivot.rotation.z = 0;
       else if (joint) {
         poseJoint(
           entry.pivot,

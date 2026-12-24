@@ -41,22 +41,6 @@ rounded width height radius =
     corner a b 0 ++ corner -a b (pi / 2) ++ corner -a -b pi ++ corner a -b (3 * pi / 2)
 
 
-
--- The dial aperture is a punched opening with a stepped, rounded surround.
-
-
-window width height radius =
-    shift 5.81 0 (rounded width height radius)
-
-
-bezel =
-    [ bar 6.11 0 1.079 0.48 1.91 0.008 ( 0x00F4EBDD, 9 ) 0
-    , plate 0 0 1.403 0.061 0.014 shadow (window 5.81 2.25 0.55) [ window 5.32 1.88 0.403 ]
-    , plate 0 0 1.428 0.089 0.036 polished (window 5.57 2.054 0.47) [ window 5.16 1.66 0.306 ]
-    , plate 0 0 1.341 0.095 0.012 ( 0x00635644, 0 ) (window 5.36 1.98 0.37) [ window 5.095 1.59 0.28 ]
-    ]
-
-
 index y =
     at 0
         y
@@ -69,10 +53,7 @@ index y =
 
 
 marker a i =
-    if i == 0 then
-        radial 9.06 a [ disc 0 0 1.421 0.221 0.062 lume, disc 0 0 1.498 0.151 0.014 ( 0x00EFE6C6, 9 ) ]
-
-    else if modBy 5 i == 0 then
+    if modBy 5 i == 0 then
         radial 7.737
             a
             (if i == 15 then
@@ -167,21 +148,21 @@ seconds =
 
 
 
--- The two staggered triangles are the Daini Seikosha factory mark.
+-- The interlocking swirl is the Suwa Seikosha factory mark (Seiko 6100A).
 
 
-daini =
+suwa =
     let
-        upper =
-            [ ( -0.427, 0.013 ), ( 0.021, 0.236 ), ( -0.018, 0.102 ), ( 0.081, -0.019 ) ]
+        arm =
+            [ ( -0.24, 0.24 ), ( 0.08, 0.28 ), ( 0.31, 0.12 ), ( 0.22, -0.08 ), ( 0.04, 0.12 ), ( -0.14, 0.12 ) ]
     in
-    at 0 -5.161 1.408 [ insetPlate 0.005 0.001 ink upper [], insetPlate 0.005 0.001 ink (List.map (\( x, y ) -> ( -x, -y )) upper) [] ]
+    at 0 -5.161 1.408 [ insetPlate 0.005 0.001 ink arm [], insetPlate 0.005 0.001 ink (List.map (\( x, y ) -> ( -x, -y )) arm) [] ]
 
 
 footer =
     let
         code =
-            "JAPAN 7009 - 809LR"
+            "JAPAN 6100 - 8000T"
 
         glyph i ch =
             radial 9.486 (-pi / 2 + (toFloat i - 8.5) * 0.0237) [ label 0 0 1.412 4.04 0.476 (pi / 2) "#e5e2dd" "500 82px Noto Sans Display Variable" (String.fromChar ch) ]
@@ -206,9 +187,9 @@ hands =
 face : List Node
 face =
     let
-        -- Central dial hole (Ø 1.70 mm) clearing concentric hour/minute/seconds hand pipes + 3 o'clock day-date aperture
+        -- Central dial hole (Ø 1.70 mm) clearing concentric hour/minute/seconds hand pipes (time-only, no day-date aperture)
         cut =
-            [ circle 0.62, window 5.46 1.948 0.441 ]
+            [ circle 0.62 ]
 
         foot m =
             let
@@ -227,11 +208,10 @@ face =
          , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
          , band 0 0 1.38 9.771 0.071 polished
          , Wordmark.badge ( 0x00DCD9D5, 10 )
-         , DialType.automatic
+         , DialType.skyliner
          , DialType.jewels
          ]
-            ++ bezel
-            ++ (daini :: footer)
+            ++ (suwa :: footer)
             ++ repeat 60 marker
         )
     ]

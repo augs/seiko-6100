@@ -22,11 +22,12 @@ suite =
             \_ ->
                 CadScene.layers
                     |> List.concatMap (\( _, _, items ) -> List.filterMap (D.decodeValue (D.field "cadStep" D.int) >> Result.toMaybe) items)
-                    |> Expect.equal (List.filter (\n -> not (List.member n [ 1, 54 ])) (List.range 0 56))
-        , test "guide metadata and both page sets cover the numbered parts" <|
+                    |> Expect.equal (0 :: List.filter ((/=) 1) Catalogue.numbers)
+        , test "guide metadata and both page sets cover the 31 retained 61A parts" <|
             \_ ->
-                List.map .number Catalogue.entries |> Expect.equal (List.filter ((/=) 54) (List.range 1 56))
-        , test "service navigation follows the original winding-stem figure number" <| \_ -> Expect.equal ( 55, 53, "354 022" ) ( Catalogue.next 53, Catalogue.previous 55, (Catalogue.get 55).code )
+                List.map .number Catalogue.entries
+                    |> Expect.equal [ 1, 2, 3, 14, 23, 24, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 55, 56 ]
+        , test "service navigation follows the winding-stem figure number and 61A part code" <| \_ -> Expect.equal ( 55, 53, "354 615" ) ( Catalogue.next 53, Catalogue.previous 55, (Catalogue.get 55).code )
         , test "full stack keeps fine control and doubles the maximum layer spacing" <|
             \_ ->
                 let

@@ -1,11 +1,11 @@
-module DialType exposing (automatic, jewels, weekday)
+module DialType exposing (jewels, skyliner)
 
 import Geometry exposing (..)
 
 
 
--- Letter outlines are composed in cap-height units; the two inscriptions have
--- different tracking, proportions and stroke weights on the 809LR dial.
+-- Letter outlines are composed in cap-height units for the Seiko Skyliner
+-- 6100-8000 dial inscriptions ("SKYLINER" and "21 JEWELS").
 
 
 type alias Glyph =
@@ -186,6 +186,21 @@ letter stroke pen w char =
         'S' ->
             shape (stroke (curve ( 0.92 * w, 0.81 ) ( 0.74 * w, 1.027 ) ( 0.1 * w, 0.945 ) ( h, 0.752 ) ++ List.drop 1 (curve ( h, 0.752 ) ( h, 0.423 ) ( w - h, 0.59 ) ( w - h, 0.263 )) ++ List.drop 1 (curve ( w - h, 0.263 ) ( w - h, 0.022 ) ( 0.257 * w, 0.03 ) ( 0.061 * w, 0.211 ))))
 
+        'K' ->
+            shape [ left, line pen ( h, 0.46 ) ( w - h, 1 ), line pen ( w * 0.34, 0.62 ) ( w - h, 0 ) ]
+
+        'Y' ->
+            shape [ line pen ( h, 1 ) ( w / 2, 0.48 ), line pen ( w - h, 1 ) ( w / 2, 0.48 ), line pen ( w / 2, 0.48 ) ( w / 2, 0 ) ]
+
+        '2' ->
+            shape
+                (bottom
+                    :: stroke
+                        (curve ( h, 0.78 ) ( 0.18 * w, 1.02 ) ( 0.88 * w, 1.0 ) ( w - h, 0.74 )
+                            ++ List.drop 1 (curve ( w - h, 0.74 ) ( w - h, 0.48 ) ( 0.22 * w, 0.3 ) ( h, h ))
+                        )
+                )
+
         _ ->
             shape []
 
@@ -210,77 +225,17 @@ inscription height y weight glyphs =
     at 0 0 1.413 [ compose height y (List.map (\( c, w, gap ) -> ( gap, letter (poly pen) pen w c )) glyphs) ]
 
 
-automatic =
+skyliner : Node
+skyliner =
     inscription 0.392
         3.56
         0.14
-        [ ( 'A', 1.076, 0 ), ( 'U', 0.915, 0.025 ), ( 'T', 0.93, 0.07 ), ( 'O', 1.096, 0.013 ), ( 'M', 1.135, 0.108 ), ( 'A', 1.076, 0.049 ), ( 'T', 0.93, -0.068 ), ( 'I', 0.14, 0.115 ), ( 'C', 1.03, 0.077 ) ]
+        [ ( 'S', 0.96, 0 ), ( 'K', 0.95, 0.14 ), ( 'Y', 0.95, 0.08 ), ( 'L', 0.85, 0.1 ), ( 'I', 0.16, 0.16 ), ( 'N', 1.0, 0.16 ), ( 'E', 0.9, 0.14 ), ( 'R', 0.96, 0.14 ) ]
 
 
+jewels : Node
 jewels =
     inscription 0.354
         -4.484
         0.169
-        [ ( '1', 0.29, 0 ), ( '7', 0.905, 0.293 ), ( 'J', 0.878, 0.75 ), ( 'E', 0.92, 0.371 ), ( 'W', 1.472, 0.255 ), ( 'E', 0.921, 0.324 ), ( 'L', 0.889, 0.303 ), ( 'S', 0.981, 0.145 ) ]
-
-
-weekday index name =
-    let
-        color =
-            if index >= 12 then
-                0x00BD3655
-
-            else if index >= 10 then
-                0x00326699
-
-            else
-                0x00211D20
-
-        pen =
-            Pen 0.135 ( color, 9 )
-
-        width ch =
-            case ch of
-                'I' ->
-                    pen.width
-
-                'M' ->
-                    0.81
-
-                'W' ->
-                    0.92
-
-                'T' ->
-                    0.685
-
-                'L' ->
-                    0.55
-
-                'A' ->
-                    0.71
-
-                _ ->
-                    0.636
-
-        -- A single ink outline avoids hairline gaps along the curved strokes.
-        joined path =
-            [ solid pen (strokeOutline pen.width path) ]
-
-        glyph i c =
-            ( if i == 0 then
-                0
-
-              else
-                0.116
-            , if c == 'W' then
-                let
-                    w =
-                        width c
-                in
-                ( w, [ solid pen [ ( 0, 1 ), ( 0.14, 1 ), ( 0.25, 0.34 ), ( 0.393, 0.91 ), ( 0.527, 0.91 ), ( 0.67, 0.34 ), ( w - 0.14, 1 ), ( w, 1 ), ( 0.745, 0 ), ( 0.608, 0 ), ( 0.46, 0.57 ), ( 0.312, 0 ), ( 0.175, 0 ) ] ] )
-
-              else
-                letter joined pen (width c) c
-            )
-    in
-    radial 4.825 (-tau * toFloat index / 14) [ at 0 0 1.454 [ compose 0.979 0 (List.indexedMap glyph (String.toList name)) ] ]
+        [ ( '2', 0.88, 0 ), ( '1', 0.32, 0.22 ), ( 'J', 0.878, 0.75 ), ( 'E', 0.92, 0.371 ), ( 'W', 1.472, 0.255 ), ( 'E', 0.921, 0.324 ), ( 'L', 0.889, 0.303 ), ( 'S', 0.981, 0.145 ) ]

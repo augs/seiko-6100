@@ -172,50 +172,36 @@ view selectedStep state =
             text ""
 
         Info ->
-            modal "Reconstruction notes"
-                [ para "Seiko’s 7009A guide specifies a 27.4 mm outside diameter, 4.9 mm height, 17 jewels and 21,600 vibrations per hour on page 1. The assembly groups follow the dial and train diagrams on pages 2–3."
-                , para "The balance model integrates spring motion, friction and impulse work. Wheel profiles, tooth counts, inertia, Q, clearances and the 40-hour reserve are estimates. This is not a manufacturing drawing or a full contact simulation."
-                , para "In Escapement → Dynamics, drag and release the brass rim, cut impulse, or adjust friction. In Back, select Automatic winding and spin the weight to charge the spring. The speaker plays synthesized impacts."
-                , a [ href "https://museum.seiko.co.jp/en/knowledge/trivia04/", target "_blank", rel "noopener" ] [ text "Seiko Museum · Magic Lever ↗" ]
+            modal "Reconstruction notes · Seiko 6100A"
+                [ para "Seiko’s Basic Calibre 61A 21J (Catalog No. 61-00-1, Skyliner 6100-8000) is a 12-ligne (27.0 mm × 3.55 mm) manual-wind, time-only, 21-jewel caliber beating at 21,600 vibrations per hour (3 Hz) with sweep center seconds, Diashock on the balance, and Diafix cap jewels on the third and escape wheels."
+                , para "The balance model integrates spring motion, friction and impulse work. Turning the crown in the In position manually winds the barrel via the 34T captive crown wheel and 52T ratchet wheel; pulling the crown to click 1 sets the hands while the non-hacking sweep seconds continues running."
+                , para "In Escapement → Dynamics, drag and release the brass rim, cut impulse, or adjust friction. In Back, select Mainspring barrel to inspect the spring pack or wind the crown. The speaker plays synthesized escapement impacts."
+                , para "Derived from Arkham’s MIT-licensed Seiko 7009A Movement Studio. Milestone 1 strips the automatic winding and day/date calendar subsystems and introduces the Seiko 6100A specs, Skyliner 6100-8000 dial, manual crown winding, and 61A 21J parts catalogue; full 61A 3-bridge B-Rep plate geometry follows in Milestone 2."
                 ]
 
         Failure problem ->
-            modal "Could not open the service manual"
+            modal "Parts catalogue"
                 [ pre [] [ text problem ] ]
 
-        Preview n pan ->
+        Preview _ _ ->
             let
-                markers =
-                    Catalogue.markers n selectedStep Inspect
-
-                transform =
-                    "translate("
-                        ++ String.fromFloat pan.x
-                        ++ "px, "
-                        ++ String.fromFloat pan.y
-                        ++ "px) scale("
-                        ++ String.fromFloat pan.zoom
-                        ++ ")"
+                entryRow entry =
+                    button
+                        [ classList [ ( "pair", True ), ( "chosen", entry.number == selectedStep ) ]
+                        , onClick (Inspect entry.number)
+                        ]
+                        [ span [] [ text (String.fromInt entry.number ++ " · " ++ entry.name) ]
+                        , span [] [ text entry.code ]
+                        ]
             in
             section [ class "manual-pane" ]
                 [ div [ class "manual-head" ]
-                    [ span [] [ text "Service manual" ]
-                    , button [ class "tool", onClick Close, title "Close PDF", attribute "aria-label" "Close PDF" ] [ text "×" ]
+                    [ span [] [ text "Seiko 61A 21J · Parts Catalogue (61-00-1)" ]
+                    , button [ class "tool", onClick Close, title "Close catalogue", attribute "aria-label" "Close catalogue" ] [ text "×" ]
                     ]
-                , Html.Keyed.node "div"
-                    [ class "sheet" ]
-                    [ ( String.fromInt n
-                      , div
-                            [ classList [ ( "paper", True ), ( "dragging", pan.drag /= Nothing ) ]
-                            , preventDefaultOn "wheel" (D.map (\dy -> ( Wheel dy, True )) (D.field "deltaY" D.float))
-                            , on "pointerdown" (D.map2 Grab (D.field "clientX" D.float) (D.field "clientY" D.float))
-                            , on "pointermove" (D.map2 Drag (D.field "clientX" D.float) (D.field "clientY" D.float))
-                            , on "pointerup" (D.succeed Release)
-                            , on "pointerleave" (D.succeed Release)
-                            , on "pointercancel" (D.succeed Release)
-                            ]
-                            [ div [ class "document", style "transform" transform ] (page n :: markers) ]
-                      )
+                , div [ class "sheet" ]
+                    [ div [ class "list", style "padding" "16px", style "overflow-y" "auto", style "width" "100%" ]
+                        (List.map entryRow Catalogue.entries)
                     ]
                 , guideNav selectedStep
                 ]
