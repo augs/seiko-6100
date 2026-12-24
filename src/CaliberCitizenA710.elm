@@ -13,6 +13,7 @@ module CaliberCitizenA710 exposing
 {-| Citizen Cal. A710G (Eco-Drive Solar Quartz · 9 Jewels · Dual-Time Jumping Hour · Date)
 
 Grounded in the official Citizen Catalog No. A7-1 ~ A7-2 factory technical sheet:
+
   - Diameter: 25.60 mm (11½‴), Height: 4.10 mm, 9 Jewels
   - Oscillator: 32,768 Hz quartz crystal, 1 Hz Lavet stepping motor (180°/pulse)
   - Power: Solar cell (310) + MT920 secondary rechargeable battery (295-40 / 295-56)
@@ -1295,7 +1296,7 @@ layers =
                     Dial.hands
 
                 2 ->
-                    step 2 :: Dial.face
+                    step 2 :: Dial.faceFor "citizen-a710g"
 
                 _ ->
                     [ step n ]

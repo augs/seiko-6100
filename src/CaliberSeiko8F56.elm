@@ -13,11 +13,12 @@ module CaliberSeiko8F56 exposing
 {-| Seiko Cal. 8F56A (High-Accuracy 196,608 Hz Quartz · Perpetual Calendar to 2100 · True GMT · 4 Jewels)
 
 Grounded in the official Seiko Parts Catalogue / Technical Guide for Cal. 4F56A, 8F56A, 8F58A:
+
   - Size: Ø26.4 × 25.6 mm outside (24.8 mm casing Ø), 4.80 mm height incl. battery, 4 Jewels
   - Oscillator: 196,608 Hz high-frequency quartz (±20 sec/year), logical pattern-cutting regulation
   - Dual Motors:
-      1. 2-pole step motor (4002 115 coil, 4239 115 stator, 4146 116 rotor) for 1 Hz time + 24H GMT
-      2. Piezoelectric ultrasonic motor (4234 115 stator, 4062 117 rotor) for perpetual calendar
+    1.  2-pole step motor (4002 115 coil, 4239 115 stator, 4146 116 rotor) for 1 Hz time + 24H GMT
+    2.  Piezoelectric ultrasonic motor (4234 115 stator, 4062 117 rotor) for perpetual calendar
   - Power: BR2412 / CR2412 3.0 V lithium battery (~10-year life, < 1.3 µA whole-movement draw)
   - Programming: AC reset (> 3 s) + Ø / Y / M / D perpetual calendar terminal input
 
@@ -1686,7 +1687,7 @@ layers =
                     Dial.hands
 
                 2 ->
-                    step 2 :: Dial.face
+                    step 2 :: Dial.faceFor "seiko-8f56a"
 
                 _ ->
                     [ step n ]
@@ -2315,4 +2316,3 @@ reassemblySteps =
       , verifyNote = Just "Final check: 196,608 Hz rate within ±20 s/year (10-second gate quartz tester), smooth 1 Hz step, and perpetual calendar verified to Feb 28, 2100."
       }
     ]
-

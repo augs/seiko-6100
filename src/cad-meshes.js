@@ -181,7 +181,10 @@ function surface(id, piece) {
       return { color: 0xd8dde5, finish: 25 };
     return { color, finish: 14 };
   }
-  if ([6, 8, 10, 18, 20, 26, 28, 30, 32, 37, 47, 50].includes(step))
+  if (
+    !["oscillating-weight", "date-dial-guard-6106"].includes(id) &&
+    [6, 8, 10, 18, 20, 26, 28, 30, 32, 37, 47, 50].includes(step)
+  )
     return { color: 0xd3d1c4, finish: 17 };
   if (role === "weight") return { color: 0xada99b, finish: 16 };
   if (

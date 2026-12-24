@@ -15,6 +15,7 @@ module Caliber6106A exposing
 Grounded in the official Seiko 6106A Technical Guide (27.00 mm × 5.15 mm, 21,600 vph).
 Extends the shared Cal. 61xx base plate, going train, keyless works, and Diashock
 escapement with:
+
   - Automatic winding stack: oscillating weight (500 613), ball-bearing framework (193 612),
     Magic Lever pawl lever (831 611), transmission wheel (505 611) & holder (839 610)
   - Second-setting (hacking) lever (391 610)
@@ -851,7 +852,7 @@ layers =
                     Dial.hands
 
                 2 ->
-                    step 2 :: Dial.face
+                    step 2 :: Dial.faceFor "seiko-6106a"
 
                 _ ->
                     [ step n ]

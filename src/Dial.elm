@@ -1,4 +1,4 @@
-module Dial exposing (face, hands)
+module Dial exposing (face, faceFor, hands)
 
 import DialMount
 import DialType
@@ -159,15 +159,20 @@ suwa =
     at 0 -5.161 1.408 [ insetPlate 0.005 0.001 ink arm [], insetPlate 0.005 0.001 ink (List.map (\( x, y ) -> ( -x, -y )) arm) [] ]
 
 
-footer =
+footerWith : String -> String -> List Node
+footerWith textColor code =
     let
-        code =
-            "JAPAN 6100 - 8000T"
+        half =
+            toFloat (String.length code - 1) / 2
 
         glyph i ch =
-            radial 9.486 (-pi / 2 + (toFloat i - 8.5) * 0.0237) [ label 0 0 1.412 4.04 0.476 (pi / 2) "#e5e2dd" "500 82px Noto Sans Display Variable" (String.fromChar ch) ]
+            radial 9.486 (-pi / 2 + (toFloat i - half) * 0.0237) [ label 0 0 1.412 4.04 0.476 (pi / 2) textColor "500 82px Noto Sans Display Variable" (String.fromChar ch) ]
     in
     List.indexedMap glyph (String.toList code)
+
+
+footer =
+    footerWith "#e5e2dd" "JAPAN 6100 - 8000T"
 
 
 hands =
@@ -186,32 +191,117 @@ hands =
 
 face : List Node
 face =
-    let
-        -- Central dial hole (Ø 1.70 mm) clearing concentric hour/minute/seconds hand pipes (time-only, no day-date aperture)
-        cut =
-            [ circle 0.62 ]
+    faceFor "seiko-6100a"
 
+
+faceFor : String -> List Node
+faceFor caliberId =
+    let
         foot m =
             let
                 ( x, y ) =
                     m.foot
             in
             disc (x / 1.37) (-y / 1.37) 1.16 (DialMount.radius / 1.37) 0.04 ( 0x00DFB054, 1 )
+
+        dialPlate color cuts =
+            plate 0 0 1.2 0.16 0.026 ( color, 6 ) (circle 9.79) cuts
+
+        dateCut =
+            shift 6.8 0 (rounded 2.25 1.85 0.14)
+
+        dayDateCut =
+            shift 6.3 0 (rounded 4.35 2.05 0.14)
+
+        markers skipThree =
+            List.filterMap
+                (\i ->
+                    if skipThree && i == 0 then
+                        Nothing
+
+                    else
+                        Just (marker (toFloat i * tau / 60) i)
+                )
+                (List.range 0 59)
+
+        topLabel y textColor font txt =
+            label 0 y 1.425 5.4 0.92 0 textColor font txt
     in
-    [ group "dial"
-        0
-        0
-        -0.32
-        pi
-        0
-        ([ plate 0 0 1.2 0.16 0.026 ( 0x00C8C6C2, 6 ) (circle 9.79) cut
-         , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
-         , band 0 0 1.38 9.771 0.071 polished
-         , Wordmark.badge ( 0x00DCD9D5, 10 )
-         , DialType.skyliner
-         , DialType.jewels
-         ]
-            ++ (suwa :: footer)
-            ++ repeat 60 marker
-        )
-    ]
+    case caliberId of
+        "seiko-8f56a" ->
+            [ group "dial"
+                0
+                0
+                -0.32
+                pi
+                0
+                ([ dialPlate 0x001D283A [ circle 0.62, dateCut ]
+                 , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
+                 , band 0 0 1.38 9.771 0.071 polished
+                 , Wordmark.badge ( 0x00E4E1DC, 10 )
+                 , topLabel 2.35 "#e2c478" "600 44px Noto Sans Display Variable" "PERPETUAL CALENDAR"
+                 , topLabel -3.15 "#d9dee8" "600 46px Noto Sans Display Variable" "GMT · 196 kHz"
+                 , topLabel -4.45 "#9aa6ba" "500 38px Noto Sans Display Variable" "8F56A · 4 JEWELS"
+                 ]
+                    ++ footerWith "#c9d2e0" "JAPAN 8F56 - 00A0T"
+                    ++ markers True
+                )
+            ]
+
+        "citizen-a710g" ->
+            [ group "dial"
+                0
+                0
+                -0.32
+                pi
+                0
+                ([ dialPlate 0x00232C38 [ circle 0.62, dateCut ]
+                 , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
+                 , band 0 0 1.38 9.771 0.071 polished
+                 , topLabel 4.15 "#eceef2" "700 104px Jost Variable" "CITIZEN"
+                 , topLabel 2.35 "#88c4d8" "500 54px Noto Sans Display Variable" "Eco-Drive"
+                 , topLabel -3.35 "#d8dde6" "600 46px Noto Sans Display Variable" "CHRONOMASTER"
+                 , topLabel -4.6 "#9aa6ba" "500 38px Noto Sans Display Variable" "CAL. A710 · 9 JEWELS"
+                 ]
+                    ++ footerWith "#c6ceda" "JAPAN A710 - T001"
+                    ++ markers True
+                )
+            ]
+
+        "seiko-6106a" ->
+            [ group "dial"
+                0
+                0
+                -0.32
+                pi
+                0
+                ([ dialPlate 0x00C8C6C2 [ circle 0.62, dayDateCut ]
+                 , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
+                 , band 0 0 1.38 9.771 0.071 polished
+                 , Wordmark.badge ( 0x00DCD9D5, 10 )
+                 , topLabel 2.35 "#262326" "600 54px Noto Sans Display Variable" "5 DELUXE"
+                 , topLabel -3.35 "#262326" "600 46px Noto Sans Display Variable" "25 JEWELS · AUTOMATIC"
+                 ]
+                    ++ (suwa :: footerWith "#e5e2dd" "JAPAN 6106 - 8000T")
+                    ++ markers True
+                )
+            ]
+
+        _ ->
+            [ group "dial"
+                0
+                0
+                -0.32
+                pi
+                0
+                ([ dialPlate 0x00C8C6C2 [ circle 0.62 ]
+                 , group "dial-brazes" 0 0 0 0 0 (List.map foot DialMount.locations)
+                 , band 0 0 1.38 9.771 0.071 polished
+                 , Wordmark.badge ( 0x00DCD9D5, 10 )
+                 , DialType.skyliner
+                 , DialType.jewels
+                 ]
+                    ++ (suwa :: footer)
+                    ++ repeat 60 marker
+                )
+            ]
